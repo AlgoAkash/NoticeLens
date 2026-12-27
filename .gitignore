@@ -1,0 +1,25 @@
+# Dependencies and build outputs
+node_modules/
+dist/
+target/
+*.class
+*.log
+# Local environment and secrets
+.env
+.env.*
+!.env.example
+*.local
+*.pem
+*.key
+# IDE and operating system files
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+# Local tooling caches
+.npm-cache/
+.m2-cache/
+
+# TypeScript incremental build cache
+*.tsbuildinfo
