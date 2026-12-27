@@ -124,7 +124,7 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-The backend listens on port 8080. On Windows, set the same environment variables in your shell and run `mvnw.cmd spring-boot:run` from `backend`.
+The backend listens on port  8080. On Windows, set the same environment variables in your shell and run `mvnw.cmd spring-boot:run` from `backend`.
 
 In another terminal, from the repository root
 
