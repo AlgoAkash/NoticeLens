@@ -1,0 +1,5 @@
+CREATE TABLE reviewed_notice (
+  id UUID PRIMARY KEY,
+  payload JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

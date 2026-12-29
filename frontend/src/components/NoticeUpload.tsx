@@ -1,14 +1,19 @@
 import { useState, type FormEvent } from 'react'
+import { NoticeReview } from './NoticeReview'
 
 type DetectedDate = { date: string; deadline: boolean }
 type AcademicDetail = { label: string; value: string }
-type PdfDetails = { text?: string; dates?: DetectedDate[]; academicDetails?: AcademicDetail[] }
+type PdfDetails = { text?: string; dates?: DetectedDate[]; academicDetails?: AcademicDetail[]; source?: string }
+type Feedback = PdfDetails & {
+  error: boolean
+  message: string
+}
 
 const maxPdfBytes = 10 * 1024 * 1024
 const fieldStyle = 'mt-1 block w-full rounded-md border border-slate-300 px-3 py-2'
 
 export function NoticeUpload() {
-  const [feedback, setFeedback] = useState<(PdfDetails & { error: boolean; message: string }) | null>(null)
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [checking, setChecking] = useState(false)
 
   async function reviewNotice(event: FormEvent<HTMLFormElement>) {
@@ -50,7 +55,7 @@ export function NoticeUpload() {
 
     const input = hasFile ? file.name : 'Pasted notice text'
     const date = published ? ' · Published ' + published : ''
-    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails })
+    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails, source })
   }
 
   return (
@@ -84,40 +89,15 @@ export function NoticeUpload() {
             {feedback.message}
           </p>
         )}
-        {feedback?.academicDetails && (
-          <section aria-label="Academic details" className="mt-4 text-sm text-slate-700">
-            <h3 className="font-semibold">Academic details</h3>
-            {feedback.academicDetails.length === 0 && <p>No academic details detected.</p>}
-            <dl className="mt-2 space-y-2">
-              {feedback.academicDetails.map(({ label, value }) => (
-                <div key={label + value}>
-                  <dt className="font-medium">{label}</dt>
-                  <dd className="break-words">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-        {feedback?.dates && (
-          <section aria-label="Detected PDF dates" className="mt-4 text-sm text-slate-700">
-            <h3 className="font-semibold">Detected dates</h3>
-            {feedback.dates.length === 0 && <p>No dates detected.</p>}
-            <ul className="mt-2 space-y-1">
-              {feedback.dates.map(({ date, deadline }) => (
-                <li key={date}>
-                  <time dateTime={date}>{date}</time>
-                  {deadline && <span className="ml-2 font-medium text-amber-900">Deadline candidate</span>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
         {feedback?.text && (
           <pre aria-label="Extracted PDF text" className="mt-3 whitespace-pre-wrap break-words text-sm">
             {feedback.text}
           </pre>
         )}
       </form>
+      {feedback?.text && feedback.dates && feedback.academicDetails && (
+        <NoticeReview text={feedback.text} source={feedback.source ?? ''} dates={feedback.dates} academicDetails={feedback.academicDetails} />
+      )}
     </section>
   )
 }
