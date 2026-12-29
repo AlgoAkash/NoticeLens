@@ -3,6 +3,7 @@ package com.noticelens.controller;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import com.noticelens.extraction.AcademicDetailDetector;
 import com.noticelens.extraction.NoticeDateDetector;
 import com.noticelens.extraction.PdfTextExtractor;
 import org.springframework.http.ResponseEntity;
@@ -15,6 +16,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class PdfExtractionController {
   private final PdfTextExtractor extractor = new PdfTextExtractor();
   private final NoticeDateDetector dateDetector = new NoticeDateDetector();
+  private final AcademicDetailDetector academicDetailDetector = new AcademicDetailDetector();
 
   @PostMapping(path = "/api/notices/extract-pdf", consumes = "multipart/form-data")
   public ResponseEntity<Map<String, Object>> extract(@RequestParam("pdf") MultipartFile pdf) {
@@ -24,7 +26,9 @@ public class PdfExtractionController {
         return ResponseEntity.badRequest().body(Map.of("message", "Choose a valid PDF."));
       }
       String text = extractor.extractText(bytes);
-      return ResponseEntity.ok(Map.of("text", text, "dates", dateDetector.detect(text)));
+      var dates = dateDetector.detect(text);
+      var academicDetails = academicDetailDetector.detect(text);
+      return ResponseEntity.ok(Map.of("text", text, "dates", dates, "academicDetails", academicDetails));
     } catch (IOException exception) {
       String message = "Could not extract text from this PDF. Try a smaller PDF with selectable text.";
       return ResponseEntity.unprocessableEntity().body(Map.of("message", message));
