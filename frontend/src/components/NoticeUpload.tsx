@@ -12,7 +12,7 @@ type Feedback = PdfDetails & {
 const maxPdfBytes = 10 * 1024 * 1024
 const fieldStyle = 'mt-1 block w-full rounded-md border border-slate-300 px-3 py-2'
 
-export function NoticeUpload() {
+export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onSaved?: () => void }) {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [checking, setChecking] = useState(false)
 
@@ -53,14 +53,34 @@ export function NoticeUpload() {
       }
     }
 
+    if (!hasFile) {
+      setChecking(true)
+      try {
+        const response = await fetch('/api/notices/extract-text', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text }),
+        })
+        const result: PdfDetails & { message?: string } = await response.json()
+        if (!response.ok || !result.text) return reject(result.message ?? 'Could not review the notice text.')
+        extractedText = result.text
+        detectedDates = result.dates ?? []
+        academicDetails = result.academicDetails ?? []
+      } catch {
+        return reject('Could not review the text. Check the connection and try again.')
+      } finally {
+        setChecking(false)
+      }
+    }
+
     const input = hasFile ? file.name : 'Pasted notice text'
     const date = published ? ' · Published ' + published : ''
     setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails, source })
   }
 
   return (
-    <section aria-labelledby="notice-upload-title" className="workspace-panel mt-8 rounded-lg border border-slate-200 bg-white p-5">
-      <h2 id="notice-upload-title" className="text-lg font-semibold text-slate-900">Notice Upload</h2>
+    <section aria-labelledby={revisionId ? 'revision-upload-title' : 'notice-upload-title'} className="workspace-panel mt-8 rounded-lg border border-slate-200 bg-white p-5">
+      <h2 id={revisionId ? 'revision-upload-title' : 'notice-upload-title'} className="text-lg font-semibold text-slate-900">Notice Upload</h2>
       <p className="mt-1 text-sm text-slate-600">Extract text from one PDF or review pasted notice text.</p>
       <form className="mt-4" onSubmit={reviewNotice} onChange={() => setFeedback(null)}>
         <fieldset disabled={checking} className="min-w-0 space-y-4">
@@ -90,13 +110,13 @@ export function NoticeUpload() {
           </p>
         )}
         {feedback?.text && (
-          <pre aria-label="Extracted PDF text" className="mt-3 whitespace-pre-wrap break-words text-sm">
+          <pre aria-label="Extracted notice text" className="mt-3 whitespace-pre-wrap break-words text-sm">
             {feedback.text}
           </pre>
         )}
       </form>
       {feedback?.text && feedback.dates && feedback.academicDetails && (
-        <NoticeReview text={feedback.text} source={feedback.source ?? ''} dates={feedback.dates} academicDetails={feedback.academicDetails} />
+        <NoticeReview noticeId={revisionId} onSaved={onSaved} text={feedback.text} source={feedback.source ?? ''} dates={feedback.dates} academicDetails={feedback.academicDetails} />
       )}
     </section>
   )

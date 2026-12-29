@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { NoticeFilters } from './NoticeFilters'
+import { NoticeUpload } from './NoticeUpload'
+import { NoticeHistory } from './NoticeHistory'
 
 export type ReviewedNotice = {
   id: string
@@ -24,6 +26,7 @@ export async function saveReviewedNotice(notice: ReviewedNotice) {
 export function ReviewedNotices() {
   const [notices, setNotices] = useState<ReviewedNotice[]>([])
   const [error, setError] = useState('')
+  const [revising, setRevising] = useState<string | null>(null)
   useEffect(() => {
     async function load() {
       try {
@@ -55,6 +58,13 @@ export function ReviewedNotices() {
           {notice.details.map((detail, index) => <p key={index}>{detail.label}: {detail.value}</p>)}
           {notice.events.map((event, index) => <p key={index}>{event.kind}: {event.date}</p>)}
           {notice.unresolvedDates.map(date => <p key={date}>Flagged date: {date}</p>)}
+          <div className="mt-3">
+            <button type="button" className="text-indigo-700 underline" onClick={() => setRevising(revising === notice.id ? null : notice.id)}>
+              {revising === notice.id ? 'Cancel revision' : 'Revise notice'}
+            </button>
+          </div>
+          <NoticeHistory noticeId={notice.id} />
+          {revising === notice.id && <NoticeUpload revisionId={notice.id} onSaved={() => setRevising(null)} />}
         </article>
       ))}
     </section>

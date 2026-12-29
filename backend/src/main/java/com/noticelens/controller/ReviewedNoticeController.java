@@ -10,16 +10,20 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
+import com.noticelens.revision.NoticeRevisionStore;
 @RestController
 @RequestMapping("/api/reviewed-notices")
 public class ReviewedNoticeController {
   private final JdbcTemplate jdbc;
   private final ObjectMapper mapper;
+  private final NoticeRevisionStore revisions;
   public ReviewedNoticeController(JdbcTemplate jdbc, ObjectMapper mapper) {
     this.jdbc = jdbc;
     this.mapper = mapper;
+    this.revisions = new NoticeRevisionStore(jdbc, mapper);
   }
   public record Notice(UUID id, String title, String source, String text, List<Map<String, String>> details, List<Map<String, String>> events, List<String> unresolvedDates) {}
+  @org.springframework.transaction.annotation.Transactional
   @PostMapping
   public Notice save(@RequestBody Notice notice) throws Exception {
     if (notice.id() == null || notice.title() == null || notice.title().isBlank() || notice.title().length() > 300 || notice.source() == null || notice.source().isBlank() || notice.source().length() > 300 || notice.text() == null || notice.text().length() > 200000 || notice.details() == null || notice.events() == null || notice.unresolvedDates() == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid notice.");
@@ -33,6 +37,7 @@ public class ReviewedNoticeController {
       }
     }
     jdbc.update("INSERT INTO reviewed_notice (id, payload) VALUES (?, CAST(? AS jsonb)) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload", notice.id(), mapper.writeValueAsString(notice));
+    revisions.appendIfChanged(notice.id(), mapper.writeValueAsString(notice));
     return notice;
   }
   @GetMapping

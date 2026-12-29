@@ -3,9 +3,9 @@ import { saveReviewedNotice } from './ReviewedNotices'
 type Detail = { label: string; value: string }
 type DateItem = { date: string; deadline: boolean }
 type Kind = 'date' | 'deadline' | 'exam'
-type Props = { text: string; source: string; dates: DateItem[]; academicDetails: Detail[] }
-export function NoticeReview({ text, source, dates, academicDetails }: Props) {
-  const id = useRef(crypto.randomUUID())
+type Props = { text: string; source: string; dates: DateItem[]; academicDetails: Detail[]; noticeId?: string; onSaved?: () => void }
+export function NoticeReview({ text, source, dates, academicDetails, noticeId, onSaved }: Props) {
+  const id = useRef(noticeId ?? crypto.randomUUID())
   const ambiguous = Array.from(new Set(text.match(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g) ?? []))
   const [details, setDetails] = useState(() => [...academicDetails, ...['Branch', 'Category'].filter(label => !academicDetails.some(d => d.label.toLowerCase() === label.toLowerCase() || (label === 'Branch' && d.label.toLowerCase() === 'department'))).map(label => ({ label, value: '' }))])
   const [reviewDates, setReviewDates] = useState(dates)
@@ -24,6 +24,7 @@ export function NoticeReview({ text, source, dates, academicDetails }: Props) {
       const title = details.find(d => d.label.toLowerCase() === 'course')?.value || 'Campus notice'
       await saveReviewedNotice({ id: id.current, title, source, text, details, events, unresolvedDates: ambiguous.filter(raw => !resolved[raw]) })
       setMessage('Review saved to the notices list.')
+      onSaved?.()
     } catch {
       setMessage('Could not save the review. Please try again.')
     } finally {
