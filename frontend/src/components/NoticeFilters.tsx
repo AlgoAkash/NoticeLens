@@ -38,7 +38,7 @@ export function NoticeFilters({ notices, children }: { notices: ReviewedNotice[]
   const options = (key: SelectField) => Array.from(new Set(notices.flatMap(n => key === 'category' ? values(n).category : [values(n)[key]]).filter(Boolean))).sort()
   const visible = filterNotices(notices, filters)
   return (
-    <section className="mt-8 space-y-3" aria-label="Filter notices">
+    <section className="workspace-panel mt-8 space-y-3" aria-label="Filter notices">
       <h2 className="text-xl font-semibold">Search and filter notices</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <label>Search notices<input className="block w-full rounded border p-2" type="search" value={filters.query} onChange={e => update('query', e.target.value)} placeholder="Title, source or text" /></label>

@@ -9,7 +9,7 @@ function NoticeCard({ notice, onSource }: { notice: DashboardNotice; onSource: (
   const Icon = notice.kind === 'exam' ? GraduationCap : ClipboardList
   const timing = days < 0 ? 'Past date' : days === 0 ? 'Today' : 'In ' + days + (days === 1 ? ' day' : ' days')
   return (
-    <article className="flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <article className="notice-card flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2 text-sm font-medium text-slate-600">
           <Icon aria-hidden="true" size={17} />{notice.kind === 'exam' ? 'Exam' : 'Deadline'}
@@ -46,10 +46,10 @@ export function StudentDashboard({ notices }: { notices: DashboardNotice[] }) {
   const urgent = upcoming.filter(n => daysUntil(n.date) <= 3).length
   return (
     <section aria-labelledby="dashboard-title">
-      <p className="text-xs font-semibold uppercase tracking-widest text-sky-800">Student workspace</p>
+      <div className="dashboard-hero"><p className="text-xs font-semibold uppercase tracking-widest text-sky-800">Student workspace</p>
       <h2 id="dashboard-title" className="mt-1 text-3xl font-bold text-slate-900">Student dashboard</h2>
-      <p className="mt-2 text-sm text-slate-600">Upcoming campus deadlines and exams, ordered by date.</p>
-      <div className="my-5 grid grid-cols-3 gap-3">
+      <p className="mt-2 text-sm text-slate-600">Upcoming campus deadlines and exams, ordered by date.</p></div>
+      <div className="dashboard-stats my-5 grid grid-cols-3 gap-3">
         <div className="rounded-xl bg-white p-4">Upcoming <strong>{upcoming.length}</strong></div>
         <div className="rounded-xl bg-white p-4">Exams <strong>{upcoming.filter(n => n.kind === 'exam').length}</strong></div>
         <div className="rounded-xl bg-white p-4">Within 3 days <strong>{urgent}</strong></div>

@@ -41,7 +41,7 @@ export function ReviewedNotices() {
   }, [])
   return (
     <NoticeFilters notices={notices}>{visible => (
-    <section className="mt-8 space-y-4" aria-label="Saved notices">
+    <section id="saved-notices" className="mt-8 space-y-4" aria-label="Saved notices">
       <h2 className="text-xl font-semibold">Saved notices</h2>
       {error && <p role="alert">{error}</p>}
       {!error && visible.length === 0 && <p>No matching notices.</p>}

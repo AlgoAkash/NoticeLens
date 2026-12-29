@@ -59,7 +59,7 @@ export function NoticeUpload() {
   }
 
   return (
-    <section aria-labelledby="notice-upload-title" className="mt-8 rounded-lg border border-slate-200 bg-white p-5">
+    <section aria-labelledby="notice-upload-title" className="workspace-panel mt-8 rounded-lg border border-slate-200 bg-white p-5">
       <h2 id="notice-upload-title" className="text-lg font-semibold text-slate-900">Notice Upload</h2>
       <p className="mt-1 text-sm text-slate-600">Extract text from one PDF or review pasted notice text.</p>
       <form className="mt-4" onSubmit={reviewNotice} onChange={() => setFeedback(null)}>

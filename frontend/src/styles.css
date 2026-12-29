@@ -1,1 +1,25 @@
 @import "tailwindcss";
+
+:root { font-family: Inter, ui-sans-serif, system-ui, sans-serif; color: #17213b; background: #f5f6fb; }
+html { scroll-padding-top: 6rem; }
+body { margin: 0; min-width: 320px; }
+a, button, input, select, textarea { outline-offset: 3px; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #4f46e5; }
+.dashboard-hero { position: relative; isolation: isolate; overflow: hidden; padding: clamp(1.5rem, 4vw, 3rem); border-radius: 1.5rem; background: linear-gradient(115deg, #172554, #3730a3 65%, #4f46e5); box-shadow: 0 12px 30px #312e8126; }
+.dashboard-hero::after { content: ""; position: absolute; z-index: -1; right: -3rem; top: -8rem; width: 19rem; height: 19rem; border: 1px solid #ffffff50; border-radius: 50%; box-shadow: 0 0 0 2rem #ffffff0d, 0 0 0 4rem #ffffff0d, 0 0 0 6rem #ffffff0a; pointer-events: none; }
+.dashboard-hero > p:first-child { color: #c7d2fe; }
+.dashboard-hero h2 { color: white; font-size: clamp(2rem, 4vw, 3.25rem); letter-spacing: -0.045em; line-height: 1.1; }
+.dashboard-hero > p:last-child { color: #e0e7ff; font-size: 1rem; }
+.dashboard-stats { gap: 1rem; }
+.dashboard-stats > div { display: flex; flex-direction: column; gap: 0.35rem; border: 1px solid #e0e4f2; border-radius: 1rem; padding: 1rem 1.25rem; color: #475569; font-size: 0.875rem; box-shadow: 0 3px 12px #1e1b4b08; }
+.dashboard-stats strong { color: #312e81; font-size: 1.8rem; line-height: 1.1; }
+.notice-card { border-color: #e0e4f2; border-top: 3px solid #6366f1; border-radius: 1rem; box-shadow: 0 4px 14px #1e1b4b0c; transition: box-shadow 160ms ease, transform 160ms ease; }
+.notice-card:hover { transform: translateY(-2px); box-shadow: 0 9px 22px #1e1b4b16; }
+.notice-card h3 { letter-spacing: -0.025em; }
+.workspace-panel { padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid #e0e4f2; border-radius: 1.25rem; background: white; box-shadow: 0 4px 14px #1e1b4b08; }
+.workspace-panel h2, .saved-notices h2 { color: #172554; letter-spacing: -0.025em; }
+.workspace-panel input, .workspace-panel select, .workspace-panel textarea { background: #f8f9ff; border-color: #cbd5e1; border-radius: 0.65rem; color: #17213b; }
+.workspace-panel label { color: #475569; font-weight: 500; }
+.saved-notices article { border-color: #e0e4f2; border-radius: 1rem; box-shadow: 0 3px 12px #1e1b4b08; }
+@media (prefers-reduced-motion: reduce) { .notice-card { transition: none; } .notice-card:hover { transform: none; } }
+@media (max-width: 480px) { .dashboard-stats > div { padding: 0.75rem; } .dashboard-stats strong { font-size: 1.4rem; } }
