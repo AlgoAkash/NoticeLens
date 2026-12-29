@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import com.noticelens.extraction.AcademicDetailDetector;
+import com.noticelens.extraction.AcademicEventDetector;
 import com.noticelens.extraction.NoticeDateDetector;
 import com.noticelens.extraction.PdfTextExtractor;
 import org.springframework.http.ResponseEntity;
@@ -28,7 +29,7 @@ public class PdfExtractionController {
       String text = extractor.extractText(bytes);
       var dates = dateDetector.detect(text);
       var academicDetails = academicDetailDetector.detect(text);
-      return ResponseEntity.ok(Map.of("text", text, "dates", dates, "academicDetails", academicDetails));
+      return ResponseEntity.ok(Map.of("text", text, "dates", dates, "academicDetails", academicDetails, "academicEvents", new AcademicEventDetector().detect(text)));
     } catch (IOException exception) {
       String message = "Could not extract text from this PDF. Try a smaller PDF with selectable text.";
       return ResponseEntity.unprocessableEntity().body(Map.of("message", message));

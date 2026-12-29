@@ -40,6 +40,7 @@ function NoticeCard({ notice, onSource }: { notice: DashboardNotice; onSource: (
 }
 export function StudentDashboard({ notices }: { notices: DashboardNotice[] }) {
   const [source, setSource] = useState<DashboardNotice | null>(null)
+  const [showAll, setShowAll] = useState(false)
   const sorted = [...notices].sort((a, b) => a.date.localeCompare(b.date))
   const upcoming = sorted.filter(n => daysUntil(n.date) >= 0)
   const past = sorted.filter(n => daysUntil(n.date) < 0)
@@ -57,8 +58,9 @@ export function StudentDashboard({ notices }: { notices: DashboardNotice[] }) {
       <h3 className="mb-3 text-lg font-semibold">Upcoming dates</h3>
       {upcoming.length === 0 && <p>No upcoming dates yet.</p>}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {upcoming.map(n => <NoticeCard key={n.id} notice={n} onSource={setSource} />)}
+        {(showAll ? upcoming : upcoming.slice(0, 12)).map(n => <NoticeCard key={n.id} notice={n} onSource={setSource} />)}
       </div>
+      {upcoming.length > 12 && <button type="button" className="mt-4 text-indigo-700 underline" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer dates' : 'Show all upcoming dates'}</button>}
       {past.length > 0 && <details className="mt-4"><summary>Past dates</summary>
         {past.map(n => <NoticeCard key={n.id} notice={n} onSource={setSource} />)}
       </details>}

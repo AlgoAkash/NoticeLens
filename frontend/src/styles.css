@@ -23,3 +23,40 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .saved-notices article { border-color: #e0e4f2; border-radius: 1rem; box-shadow: 0 3px 12px #1e1b4b08; }
 @media (prefers-reduced-motion: reduce) { .notice-card { transition: none; } .notice-card:hover { transform: none; } }
 @media (max-width: 480px) { .dashboard-stats > div { padding: 0.75rem; } .dashboard-stats strong { font-size: 1.4rem; } }
+
+.app-shell { background: #f5f6fb; }
+html[data-theme="dark"] { color: #e2e8f0; background: #0f172a; }
+html[data-theme="dark"] .app-shell { background: #0f172a; }
+html[data-theme="dark"] :is(.bg-white, .workspace-panel, .notice-card, .dashboard-stats > div) {
+  background-color: #1e293b;
+}
+html[data-theme="dark"] :is(.bg-slate-50, .bg-slate-100, .workspace-panel input, .workspace-panel select, .workspace-panel textarea) {
+  background-color: #273449;
+}
+html[data-theme="dark"] :is(.text-slate-500, .text-slate-600, .text-slate-700, .text-slate-800, .text-slate-900, .text-slate-950,
+  .workspace-panel h2, .workspace-panel label, .dashboard-stats > div, .dashboard-stats strong) { color: #e2e8f0; }
+html[data-theme="dark"] :is(.text-indigo-700, .text-indigo-800, .text-sky-800, .text-sky-900) { color: #a5b4fc; }
+html[data-theme="dark"] :is(.border-slate-200, .border-slate-300, .border-indigo-100, .workspace-panel, .notice-card, .dashboard-stats > div) {
+  border-color: #475569;
+}
+html[data-theme="dark"] :is(.bg-red-100, .bg-amber-50, .bg-amber-100, .bg-emerald-100, .bg-sky-100, .bg-indigo-100) {
+  background-color: #334155;
+}
+html[data-theme="dark"] :is(.text-red-800, .text-amber-800, .text-amber-900, .text-amber-950, .text-emerald-800) {
+  color: #fde68a;
+}
+@media (hover: hover) {
+  html[data-theme="dark"] .hover\:bg-indigo-50:hover { background-color: #334155; }
+}
+
+/* Keep large source documents within a manageable reading area. */
+.extracted-text { max-height: 22rem; overflow: auto; overscroll-behavior: contain; }
+html[data-theme="dark"] header { background-color: #172238; color: #e2e8f0; }
+html[data-theme="dark"] header nav a:hover,
+html[data-theme="dark"] header nav a:focus-visible { background-color: #334155; color: #e0e7ff; }
+html[data-theme="dark"] header button { background-color: #273449; color: #f1f5f9; }
+html[data-theme="dark"] .workspace-panel :is(input, select, textarea),
+html[data-theme="dark"] .workspace-panel :is(input, select, textarea) option {
+  color: #f1f5f9;
+}
+html[data-theme="dark"] .workspace-panel :is(input, textarea)::placeholder { color: #aab8ce; }

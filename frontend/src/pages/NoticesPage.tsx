@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { NoticeUpload } from '../components/NoticeUpload'
+import { AlertsCalendar } from '../components/AlertsCalendar'
 import { PageHeader } from '../components/PageHeader'
 import { StudentDashboard } from '../components/StudentDashboard'
 import { ReviewedNotices, type ReviewedNotice } from '../components/ReviewedNotices'
 import type { DashboardNotice } from '../types/dashboard'
 import { localDateString } from '../utils/dashboardDates'
+import { compareNoticeDates } from '../utils/revisionDates'
+import type { DateRevision } from '../utils/academicCalendar'
 
 function daysFromToday(offset: number) {
   const date = new Date()
@@ -35,34 +38,55 @@ function sampleNotices(): DashboardNotice[] {
 export function NoticesPage() {
   const [samples] = useState(sampleNotices)
   const [saved, setSaved] = useState<ReviewedNotice[]>([])
+  const [revisions, setRevisions] = useState<DateRevision[]>([])
+  const [revisionError, setRevisionError] = useState(false)
   useEffect(() => {
+    let active = true
     async function load() {
       try {
         const response = await fetch('/api/reviewed-notices')
-        if (response.ok) setSaved(await response.json())
+        if (response.ok) {
+          const notices: ReviewedNotice[] = await response.json()
+          if (active) setSaved(notices)
+        }
       } catch {
         // The saved-notices list displays connection errors.
+      }
+      try {
+        const response = await fetch('/api/reviewed-notices/revision-summary')
+        if (!response.ok) throw new Error()
+        const items: DateRevision[] = await response.json()
+        if (active) { setRevisions(items); setRevisionError(false) }
+      } catch {
+        if (active) setRevisionError(true)
       }
     }
     load()
     window.addEventListener('reviewed-notice-saved', load)
-    return () => window.removeEventListener('reviewed-notice-saved', load)
+    return () => { active = false; window.removeEventListener('reviewed-notice-saved', load) }
   }, [])
+  const titles = Object.fromEntries(saved.map(notice => [notice.id, notice.title]))
+  const updatedDates = new Set(revisions.flatMap(revision =>
+    compareNoticeDates(revision.previousEvents, revision.currentEvents)
+      .filter(change => change.to)
+      .map(change => `${revision.noticeId}:${change.kind}:${change.to}`)))
   const cards: DashboardNotice[] = []
   for (const notice of saved) {
     notice.events.forEach((event, index) => {
       if (event.kind !== 'deadline' && event.kind !== 'exam') return
       cards.push({
-        id: `${notice.id}-${index}`, title: notice.title, date: event.date,
+        id: `${notice.id}-${index}`, title: event.subject ? `${event.subject}${event.paperCode ? ` (${event.paperCode})` : ''}` : notice.title, date: event.date,
         kind: event.kind, source: notice.source, text: notice.text,
+        updated: updatedDates.has(`${notice.id}:${event.kind}:${event.date}`),
       })
     })
   }
   return (
-    <div className="min-h-screen bg-[#f5f6fb]">
+    <div className="app-shell min-h-screen">
       <PageHeader />
       <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
         <StudentDashboard notices={[...samples, ...cards]} />
+        <AlertsCalendar notices={[...samples, ...cards]} revisions={revisions} titles={titles} revisionError={revisionError} />
         <NoticeUpload />
         <ReviewedNotices />
       </main>

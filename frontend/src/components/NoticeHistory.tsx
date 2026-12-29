@@ -66,8 +66,8 @@ export function NoticeHistory({ noticeId }: { noticeId: string }) {
             </li>)}
           </ul>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div><h4 className="font-semibold">Original text</h4><pre className="whitespace-pre-wrap rounded bg-slate-50 p-3">{original?.notice.text}</pre></div>
-            <div><h4 className="font-semibold">Revised text</h4><pre className="whitespace-pre-wrap rounded bg-slate-50 p-3">{revised?.notice.text}</pre></div>
+            <div><h4 className="font-semibold">Original text</h4><pre className="extracted-text whitespace-pre-wrap rounded bg-slate-50 p-3">{original?.notice.text}</pre></div>
+            <div><h4 className="font-semibold">Revised text</h4><pre className="extracted-text whitespace-pre-wrap rounded bg-slate-50 p-3">{revised?.notice.text}</pre></div>
           </div>
         </>}
       </div>}

@@ -3,13 +3,23 @@ import { NoticeFilters } from './NoticeFilters'
 import { NoticeUpload } from './NoticeUpload'
 import { NoticeHistory } from './NoticeHistory'
 
+export type NoticeEvent = {
+  date: string
+  kind: string
+  subject?: string
+  paperCode?: string
+  branch?: string
+  semester?: string
+  category?: string
+}
+
 export type ReviewedNotice = {
   id: string
   title: string
   source: string
   text: string
   details: { label: string; value: string }[]
-  events: { date: string; kind: string }[]
+  events: NoticeEvent[]
   unresolvedDates: string[]
 }
 
@@ -21,6 +31,24 @@ export async function saveReviewedNotice(notice: ReviewedNotice) {
   })
   if (!response.ok) throw new Error('Could not save the reviewed notice.')
   window.dispatchEvent(new Event('reviewed-notice-saved'))
+}
+
+function NoticeEventList({ notice }: { notice: ReviewedNotice }) {
+  const [showAll, setShowAll] = useState(false)
+  return <>
+    <ul className="my-3 space-y-1">
+      {(showAll ? notice.events : notice.events.slice(0, 6)).map((event, index) => <li key={index} className="rounded bg-slate-50 p-2">
+        <strong>{event.subject || notice.title}</strong> · {event.kind} · <time dateTime={event.date}>{event.date}</time>
+        {event.paperCode && <> · {event.paperCode}</>}
+        {event.branch && <> · {event.branch}</>}
+        {event.semester && <> · Semester {event.semester}</>}
+        {event.category && <> · {event.category}</>}
+      </li>)}
+    </ul>
+    {notice.events.length > 6 && <button type="button" className="text-indigo-700 underline" onClick={() => setShowAll(!showAll)}>
+      {showAll ? 'Show fewer dates' : `Show all ${notice.events.length} dates`}
+    </button>}
+  </>
 }
 
 export function ReviewedNotices() {
@@ -44,7 +72,7 @@ export function ReviewedNotices() {
   }, [])
   return (
     <NoticeFilters notices={notices}>{visible => (
-    <section id="saved-notices" className="mt-8 space-y-4" aria-label="Saved notices">
+    <section id="saved-notices" className="saved-notices mt-8 space-y-4" aria-label="Saved notices">
       <h2 className="text-xl font-semibold">Saved notices</h2>
       {error && <p role="alert">{error}</p>}
       {!error && visible.length === 0 && <p>No matching notices.</p>}
@@ -56,7 +84,7 @@ export function ReviewedNotices() {
             <a href={notice.source} target="_blank" rel="noreferrer" className="text-sky-800 underline">View source</a>
           )}
           {notice.details.map((detail, index) => <p key={index}>{detail.label}: {detail.value}</p>)}
-          {notice.events.map((event, index) => <p key={index}>{event.kind}: {event.date}</p>)}
+          <NoticeEventList notice={notice} />
           {notice.unresolvedDates.map(date => <p key={date}>Flagged date: {date}</p>)}
           <div className="mt-3">
             <button type="button" className="text-indigo-700 underline" onClick={() => setRevising(revising === notice.id ? null : notice.id)}>

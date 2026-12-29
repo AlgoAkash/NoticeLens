@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { NoticeReview } from './NoticeReview'
+import type { NoticeEvent } from './ReviewedNotices'
 
 type DetectedDate = { date: string; deadline: boolean }
 type AcademicDetail = { label: string; value: string }
-type PdfDetails = { text?: string; dates?: DetectedDate[]; academicDetails?: AcademicDetail[]; source?: string }
+type PdfDetails = { text?: string; dates?: DetectedDate[]; academicDetails?: AcademicDetail[]; academicEvents?: NoticeEvent[]; source?: string }
 type Feedback = PdfDetails & {
   error: boolean
   message: string
@@ -31,6 +32,7 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
     let extractedText = ''
     let detectedDates: DetectedDate[] | undefined
     let academicDetails: AcademicDetail[] | undefined
+    let academicEvents: NoticeEvent[] | undefined
     if (hasFile) {
       if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== 'application/pdf')) {
         return reject('Choose a PDF file.')
@@ -46,6 +48,7 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
         extractedText = result.text
         detectedDates = result.dates ?? []
         academicDetails = result.academicDetails ?? []
+        academicEvents = result.academicEvents ?? []
       } catch {
         return reject('Could not review the PDF. Check the connection and try again.')
       } finally {
@@ -66,6 +69,7 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
         extractedText = result.text
         detectedDates = result.dates ?? []
         academicDetails = result.academicDetails ?? []
+        academicEvents = result.academicEvents ?? []
       } catch {
         return reject('Could not review the text. Check the connection and try again.')
       } finally {
@@ -75,7 +79,7 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
 
     const input = hasFile ? file.name : 'Pasted notice text'
     const date = published ? ' · Published ' + published : ''
-    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails, source })
+    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails, academicEvents, source })
   }
 
   return (
@@ -110,13 +114,17 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
           </p>
         )}
         {feedback?.text && (
-          <pre aria-label="Extracted notice text" className="mt-3 whitespace-pre-wrap break-words text-sm">
-            {feedback.text}
-          </pre>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <a className="text-indigo-700 underline" href={revisionId ? '#revision-review-' + revisionId : '#notice-review'}>Jump to review and save</a>
+            <details className="w-full">
+              <summary className="cursor-pointer font-medium">Show extracted notice text</summary>
+              <pre aria-label="Extracted notice text" className="extracted-text mt-3 whitespace-pre-wrap break-words text-sm">{feedback.text}</pre>
+            </details>
+          </div>
         )}
       </form>
       {feedback?.text && feedback.dates && feedback.academicDetails && (
-        <NoticeReview noticeId={revisionId} onSaved={onSaved} text={feedback.text} source={feedback.source ?? ''} dates={feedback.dates} academicDetails={feedback.academicDetails} />
+        <NoticeReview academicEvents={feedback.academicEvents ?? []} noticeId={revisionId} onSaved={onSaved} text={feedback.text} source={feedback.source ?? ''} dates={feedback.dates} academicDetails={feedback.academicDetails} />
       )}
     </section>
   )

@@ -28,3 +28,13 @@ test('renders accessible filter controls and result count', () => {
   const html = renderToStaticMarkup(createElement(NoticeFilters, { notices, children: visible => createElement('p', null, visible.length) }))
   for (const label of ['Search notices', 'branch', 'semester', 'category', 'From date', 'To date', 'Clear filters', '2 of 2 notices']) assert.ok(html.includes(label))
 })
+
+test('combines subject and academic filters on the same event', () => {
+  const multi = [{ id: '3', title: 'Schedule', source: 'Office', text: '', details: [], unresolvedDates: [], events: [
+    { date: '2027-02-10', kind: 'exam', subject: 'Database Systems', branch: 'CSIT', semester: '5', category: 'Exam' },
+    { date: '2027-02-11', kind: 'deadline', subject: 'Exam form', branch: 'ECE', semester: '3', category: 'Exam form' },
+  ] }]
+  assert.equal(filterNotices(multi, { ...empty, branch: 'CSIT', semester: '5', category: 'Exam', subject: 'Database Systems' }).length, 1)
+  assert.equal(filterNotices(multi, { ...empty, branch: 'CSIT', category: 'Exam form' }).length, 0)
+  assert.equal(filterNotices(multi, { ...empty, branch: 'ECE', from: '2027-02-10', to: '2027-02-10' }).length, 0)
+})
