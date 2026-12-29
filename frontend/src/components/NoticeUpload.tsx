@@ -4,7 +4,7 @@ const maxPdfBytes = 10 * 1024 * 1024
 const fieldStyle = 'mt-1 block w-full rounded-md border border-slate-300 px-3 py-2'
 
 export function NoticeUpload() {
-  const [feedback, setFeedback] = useState<{ error: boolean; message: string } | null>(null)
+  const [feedback, setFeedback] = useState<{ error: boolean; message: string; text?: string } | null>(null)
   const [checking, setChecking] = useState(false)
 
   async function reviewNotice(event: FormEvent<HTMLFormElement>) {
@@ -19,7 +19,7 @@ export function NoticeUpload() {
 
     if (!source) return reject('Enter the notice source.')
     if (hasFile === Boolean(text)) return reject('Choose one PDF or paste notice text.')
-
+    let extractedText = ''
     if (hasFile) {
       if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== 'application/pdf')) {
         return reject('Choose a PDF file.')
@@ -29,8 +29,12 @@ export function NoticeUpload() {
       setFeedback(null)
       try {
         if (await file.slice(0, 5).text() !== '%PDF-') return reject('This file has an invalid PDF header.')
+        const response = await fetch('/api/notices/extract-pdf', { method: 'POST', body: data })
+        const result: { text?: string; message?: string } = await response.json()
+        if (!response.ok || !result.text) return reject(result.message ?? 'Could not extract PDF text.')
+        extractedText = result.text
       } catch {
-        return reject('Could not read the PDF. Choose it again.')
+        return reject('Could not review the PDF. Check the connection and try again.')
       } finally {
         setChecking(false)
       }
@@ -38,13 +42,13 @@ export function NoticeUpload() {
 
     const input = hasFile ? file.name : 'Pasted notice text'
     const date = published ? ' · Published ' + published : ''
-    setFeedback({ error: false, message: input + ' · Source: ' + source + date })
+    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText })
   }
 
   return (
     <section aria-labelledby="notice-upload-title" className="mt-8 rounded-lg border border-slate-200 bg-white p-5">
       <h2 id="notice-upload-title" className="text-lg font-semibold text-slate-900">Notice Upload</h2>
-      <p className="mt-1 text-sm text-slate-600">Review one PDF or pasted notice. This form works locally in your browser.</p>
+      <p className="mt-1 text-sm text-slate-600">Extract text from one PDF or review pasted notice text.</p>
       <form className="mt-4" onSubmit={reviewNotice} onChange={() => setFeedback(null)}>
         <fieldset disabled={checking} className="min-w-0 space-y-4">
           <label className="block text-sm">
@@ -71,6 +75,11 @@ export function NoticeUpload() {
           <p role={feedback.error ? 'alert' : 'status'} className="mt-4 break-words text-sm text-slate-700">
             {feedback.message}
           </p>
+        )}
+        {feedback?.text && (
+          <pre aria-label="Extracted PDF text" className="mt-3 whitespace-pre-wrap break-words text-sm">
+            {feedback.text}
+          </pre>
         )}
       </form>
     </section>
