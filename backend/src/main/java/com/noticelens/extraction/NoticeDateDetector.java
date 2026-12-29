@@ -26,7 +26,7 @@ public class NoticeDateDetector {
 
   public List<DetectedDate> detect(String text) {
     var dates = new LinkedHashMap<LocalDate, Boolean>();
-    for (String sentence : text.replaceAll("\\s+", " ").split("[.!?;]")) {
+    for (String sentence : text.split("[\\r\\n.!?;]+")) {
       var match = DATE.matcher(sentence);
       int previousEnd = 0;
       while (match.find()) {

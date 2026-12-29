@@ -1,14 +1,19 @@
 import { useState, type FormEvent } from 'react'
+import { NoticeReview } from './NoticeReview'
 
 type DetectedDate = { date: string; deadline: boolean }
 type AcademicDetail = { label: string; value: string }
-type PdfDetails = { text?: string; dates?: DetectedDate[]; academicDetails?: AcademicDetail[] }
+type PdfDetails = { text?: string; dates?: DetectedDate[]; academicDetails?: AcademicDetail[]; source?: string }
+type Feedback = PdfDetails & {
+  error: boolean
+  message: string
+}
 
 const maxPdfBytes = 10 * 1024 * 1024
 const fieldStyle = 'mt-1 block w-full rounded-md border border-slate-300 px-3 py-2'
 
-export function NoticeUpload() {
-  const [feedback, setFeedback] = useState<(PdfDetails & { error: boolean; message: string }) | null>(null)
+export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onSaved?: () => void }) {
+  const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [checking, setChecking] = useState(false)
 
   async function reviewNotice(event: FormEvent<HTMLFormElement>) {
@@ -48,14 +53,34 @@ export function NoticeUpload() {
       }
     }
 
+    if (!hasFile) {
+      setChecking(true)
+      try {
+        const response = await fetch('/api/notices/extract-text', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text }),
+        })
+        const result: PdfDetails & { message?: string } = await response.json()
+        if (!response.ok || !result.text) return reject(result.message ?? 'Could not review the notice text.')
+        extractedText = result.text
+        detectedDates = result.dates ?? []
+        academicDetails = result.academicDetails ?? []
+      } catch {
+        return reject('Could not review the text. Check the connection and try again.')
+      } finally {
+        setChecking(false)
+      }
+    }
+
     const input = hasFile ? file.name : 'Pasted notice text'
     const date = published ? ' · Published ' + published : ''
-    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails })
+    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails, source })
   }
 
   return (
-    <section aria-labelledby="notice-upload-title" className="mt-8 rounded-lg border border-slate-200 bg-white p-5">
-      <h2 id="notice-upload-title" className="text-lg font-semibold text-slate-900">Notice Upload</h2>
+    <section aria-labelledby={revisionId ? 'revision-upload-title' : 'notice-upload-title'} className="workspace-panel mt-8 rounded-lg border border-slate-200 bg-white p-5">
+      <h2 id={revisionId ? 'revision-upload-title' : 'notice-upload-title'} className="text-lg font-semibold text-slate-900">Notice Upload</h2>
       <p className="mt-1 text-sm text-slate-600">Extract text from one PDF or review pasted notice text.</p>
       <form className="mt-4" onSubmit={reviewNotice} onChange={() => setFeedback(null)}>
         <fieldset disabled={checking} className="min-w-0 space-y-4">
@@ -84,40 +109,15 @@ export function NoticeUpload() {
             {feedback.message}
           </p>
         )}
-        {feedback?.academicDetails && (
-          <section aria-label="Academic details" className="mt-4 text-sm text-slate-700">
-            <h3 className="font-semibold">Academic details</h3>
-            {feedback.academicDetails.length === 0 && <p>No academic details detected.</p>}
-            <dl className="mt-2 space-y-2">
-              {feedback.academicDetails.map(({ label, value }) => (
-                <div key={label + value}>
-                  <dt className="font-medium">{label}</dt>
-                  <dd className="break-words">{value}</dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        )}
-        {feedback?.dates && (
-          <section aria-label="Detected PDF dates" className="mt-4 text-sm text-slate-700">
-            <h3 className="font-semibold">Detected dates</h3>
-            {feedback.dates.length === 0 && <p>No dates detected.</p>}
-            <ul className="mt-2 space-y-1">
-              {feedback.dates.map(({ date, deadline }) => (
-                <li key={date}>
-                  <time dateTime={date}>{date}</time>
-                  {deadline && <span className="ml-2 font-medium text-amber-900">Deadline candidate</span>}
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
         {feedback?.text && (
-          <pre aria-label="Extracted PDF text" className="mt-3 whitespace-pre-wrap break-words text-sm">
+          <pre aria-label="Extracted notice text" className="mt-3 whitespace-pre-wrap break-words text-sm">
             {feedback.text}
           </pre>
         )}
       </form>
+      {feedback?.text && feedback.dates && feedback.academicDetails && (
+        <NoticeReview noticeId={revisionId} onSaved={onSaved} text={feedback.text} source={feedback.source ?? ''} dates={feedback.dates} academicDetails={feedback.academicDetails} />
+      )}
     </section>
   )
 }

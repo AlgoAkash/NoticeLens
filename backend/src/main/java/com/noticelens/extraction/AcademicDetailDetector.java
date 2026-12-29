@@ -6,7 +6,7 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 public class AcademicDetailDetector {
-  private static final String LABEL = "course(?:\\h+(?:code|name|title))?|semester|department";
+  private static final String LABEL = "course(?:\\h+(?:code|name|title))?|semester|department|branch|category";
   private static final Pattern FIELD = Pattern.compile("(?im)^\\h*(" + LABEL + ")\\h*[:–-]\\h*([^\\r\\n]+)");
 
   public record AcademicDetail(String label, String value) {}

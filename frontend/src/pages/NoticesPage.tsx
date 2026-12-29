@@ -1,24 +1,70 @@
+import { useEffect, useState } from 'react'
 import { NoticeUpload } from '../components/NoticeUpload'
 import { PageHeader } from '../components/PageHeader'
+import { StudentDashboard } from '../components/StudentDashboard'
+import { ReviewedNotices, type ReviewedNotice } from '../components/ReviewedNotices'
+import type { DashboardNotice } from '../types/dashboard'
+import { localDateString } from '../utils/dashboardDates'
+
+function daysFromToday(offset: number) {
+  const date = new Date()
+  date.setDate(date.getDate() + offset)
+  return localDateString(date)
+}
+
+function sampleNotices(): DashboardNotice[] {
+  return [
+    {
+      id: 'sample-workshop', title: 'Campus workshop registration', kind: 'deadline',
+      date: daysFromToday(2), source: 'Sample campus notice', sample: true, updated: true,
+      text: 'Registration is open for the campus coding workshop.',
+    },
+    {
+      id: 'sample-exam', title: 'Database Systems semester exam', kind: 'exam',
+      date: daysFromToday(6), source: 'Sample examination notice', sample: true,
+      text: 'The Database Systems semester exam is scheduled for the date shown on this card.',
+    },
+    {
+      id: 'sample-project', title: 'Project proposal submission', kind: 'deadline',
+      date: daysFromToday(12), source: 'Sample department notice', sample: true,
+      text: 'Submit the project proposal to the department by the date shown on this card.',
+    },
+  ]
+}
 
 export function NoticesPage() {
+  const [samples] = useState(sampleNotices)
+  const [saved, setSaved] = useState<ReviewedNotice[]>([])
+  useEffect(() => {
+    async function load() {
+      try {
+        const response = await fetch('/api/reviewed-notices')
+        if (response.ok) setSaved(await response.json())
+      } catch {
+        // The saved-notices list displays connection errors.
+      }
+    }
+    load()
+    window.addEventListener('reviewed-notice-saved', load)
+    return () => window.removeEventListener('reviewed-notice-saved', load)
+  }, [])
+  const cards: DashboardNotice[] = []
+  for (const notice of saved) {
+    notice.events.forEach((event, index) => {
+      if (event.kind !== 'deadline' && event.kind !== 'exam') return
+      cards.push({
+        id: `${notice.id}-${index}`, title: notice.title, date: event.date,
+        kind: event.kind, source: notice.source, text: notice.text,
+      })
+    })
+  }
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-[#f5f6fb]">
       <PageHeader />
-      <main className="mx-auto max-w-5xl px-6 py-8">
-        <h2 className="mb-4 text-lg font-semibold text-slate-900">Campus notices</h2>
-        <article aria-labelledby="sample-notice-title" className="rounded-lg border border-slate-200 bg-white p-5">
-          <p className="text-sm font-medium text-slate-600">Sample notice</p>
-          <h3 id="sample-notice-title" className="mt-1 text-lg font-semibold text-slate-900">
-            Campus workshop registration
-          </h3>
-          <p className="mt-2 text-sm text-slate-600">Registration is open for the campus coding workshop.</p>
-          <p className="mt-4 text-sm font-medium text-slate-900">
-            Deadline: <time dateTime="2027-01-15">January 15, 2027</time>
-            <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">Deadline updated</span>
-          </p>
-        </article>
+      <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
+        <StudentDashboard notices={[...samples, ...cards]} />
         <NoticeUpload />
+        <ReviewedNotices />
       </main>
     </div>
   )
