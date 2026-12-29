@@ -6,7 +6,7 @@ import './styles.css'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <main>NoticeLens development environment</main>
+      <main><h1>NoticeLens</h1></main>
     </BrowserRouter>
   </StrictMode>,
 )
