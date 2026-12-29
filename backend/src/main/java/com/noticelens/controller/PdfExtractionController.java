@@ -3,6 +3,7 @@ package com.noticelens.controller;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import com.noticelens.extraction.NoticeDateDetector;
 import com.noticelens.extraction.PdfTextExtractor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -13,15 +14,17 @@ import org.springframework.web.multipart.MultipartFile;
 @RestController
 public class PdfExtractionController {
   private final PdfTextExtractor extractor = new PdfTextExtractor();
+  private final NoticeDateDetector dateDetector = new NoticeDateDetector();
 
   @PostMapping(path = "/api/notices/extract-pdf", consumes = "multipart/form-data")
-  public ResponseEntity<Map<String, String>> extract(@RequestParam("pdf") MultipartFile pdf) {
+  public ResponseEntity<Map<String, Object>> extract(@RequestParam("pdf") MultipartFile pdf) {
     try {
       byte[] bytes = pdf.getBytes();
       if (bytes.length < 5 || !new String(bytes, 0, 5, StandardCharsets.US_ASCII).equals("%PDF-")) {
         return ResponseEntity.badRequest().body(Map.of("message", "Choose a valid PDF."));
       }
-      return ResponseEntity.ok(Map.of("text", extractor.extractText(bytes)));
+      String text = extractor.extractText(bytes);
+      return ResponseEntity.ok(Map.of("text", text, "dates", dateDetector.detect(text)));
     } catch (IOException exception) {
       String message = "Could not extract text from this PDF. Try a smaller PDF with selectable text.";
       return ResponseEntity.unprocessableEntity().body(Map.of("message", message));
