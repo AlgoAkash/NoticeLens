@@ -1,3 +1,4 @@
+import { NoticeUpload } from '../components/NoticeUpload'
 import { PageHeader } from '../components/PageHeader'
 
 export function NoticesPage() {
@@ -14,8 +15,10 @@ export function NoticesPage() {
           <p className="mt-2 text-sm text-slate-600">Registration is open for the campus coding workshop.</p>
           <p className="mt-4 text-sm font-medium text-slate-900">
             Deadline: <time dateTime="2027-01-15">January 15, 2027</time>
+            <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900">Deadline updated</span>
           </p>
         </article>
+        <NoticeUpload />
       </main>
     </div>
   )
