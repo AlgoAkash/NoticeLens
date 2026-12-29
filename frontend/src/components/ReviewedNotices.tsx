@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { NoticeFilters } from './NoticeFilters'
 
 export type ReviewedNotice = {
   id: string
@@ -39,11 +40,12 @@ export function ReviewedNotices() {
     return () => window.removeEventListener('reviewed-notice-saved', load)
   }, [])
   return (
+    <NoticeFilters notices={notices}>{visible => (
     <section className="mt-8 space-y-4" aria-label="Saved notices">
       <h2 className="text-xl font-semibold">Saved notices</h2>
       {error && <p role="alert">{error}</p>}
-      {!error && notices.length === 0 && <p>No reviewed notices saved yet.</p>}
-      {notices.map(notice => (
+      {!error && visible.length === 0 && <p>No matching notices.</p>}
+      {visible.map(notice => (
         <article key={notice.id} className="rounded-lg border border-slate-200 bg-white p-5">
           <h3 className="font-semibold">{notice.title}</h3>
           <p className="text-sm">Source: {notice.source}</p>
@@ -56,5 +58,6 @@ export function ReviewedNotices() {
         </article>
       ))}
     </section>
+    )}</NoticeFilters>
   )
 }
