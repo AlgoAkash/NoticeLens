@@ -18,10 +18,12 @@ import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 import com.noticelens.revision.NoticeRevisionStore;
 import com.noticelens.extraction.StructuredNoticeEventExtractor;
+import com.noticelens.extraction.EventClassification;
 import com.noticelens.config.PdfProcessingProperties;
 import com.noticelens.extraction.PdfTextExtractor;
 import com.noticelens.service.SourcePdfStore;
 import com.noticelens.service.NormalizedNoticeProjectionService;
+import com.noticelens.service.DocumentLibraryService;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
@@ -34,15 +36,18 @@ public class ReviewedNoticeController {
   private final PdfTextExtractor pdfExtractor;
   private final SourcePdfStore sourcePdfs;
   private final NormalizedNoticeProjectionService projection;
+  private final DocumentLibraryService library;
 
   public ReviewedNoticeController(JdbcTemplate jdbc, ObjectMapper mapper, PdfProcessingProperties pdfLimits,
-      PdfTextExtractor pdfExtractor, SourcePdfStore sourcePdfs, NormalizedNoticeProjectionService projection) {
+      PdfTextExtractor pdfExtractor, SourcePdfStore sourcePdfs, NormalizedNoticeProjectionService projection,
+      DocumentLibraryService library) {
     this.jdbc = jdbc;
     this.mapper = mapper;
     this.pdfLimits = pdfLimits;
     this.pdfExtractor = pdfExtractor;
     this.sourcePdfs = sourcePdfs;
     this.projection = projection;
+    this.library = library;
     this.revisions = new NoticeRevisionStore(jdbc, mapper);
   }
 
@@ -87,7 +92,7 @@ public class ReviewedNoticeController {
   @Transactional
   @PostMapping(path = "/{id}/source-pdf", consumes = "multipart/form-data")
   public Map<String,String> attachSource(@PathVariable UUID id, @RequestParam("pdf") MultipartFile pdf) throws Exception {
-    var rows = jdbc.queryForList("SELECT payload::text FROM reviewed_notice WHERE id = ? FOR UPDATE", String.class, id);
+    var rows = jdbc.queryForList("SELECT payload::text FROM reviewed_notice WHERE id = ?", String.class, id);
     if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notice not found.");
     Notice notice = mapper.readValue(rows.get(0), Notice.class);
     byte[] bytes = pdf.getBytes();
@@ -100,6 +105,12 @@ public class ReviewedNoticeController {
     if (normalizedText(extracted).isEmpty() || !normalizedText(extracted).equals(normalizedText(notice.text())))
       invalid("This PDF does not match the saved notice text.");
     String hash = sourcePdfs.save(bytes);
+    if (library.duplicateReviewedNotice(id, hash).isPresent())
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "This PDF already belongs to a reviewed notice or an older version.");
+    var locked = jdbc.queryForList("SELECT payload::text FROM reviewed_notice WHERE id = ? FOR UPDATE", String.class, id);
+    if (locked.isEmpty() || !mapper.readValue(locked.getFirst(), Notice.class).equals(notice))
+      throw new ResponseStatusException(HttpStatus.CONFLICT, "Notice changed. Reload before attaching the PDF.");
+    library.register(id, notice.title(), pdf.getOriginalFilename() == null ? hash + ".pdf" : pdf.getOriginalFilename(), bytes);
     jdbc.update("UPDATE reviewed_notice SET payload = jsonb_set(payload, '{sourcePdfId}', to_jsonb(?::text)) WHERE id = ?", hash, id);
     return Map.of("sourcePdfId", hash);
   }
@@ -121,10 +132,12 @@ public class ReviewedNoticeController {
         jdbc.queryForObject("SELECT count(*) FROM notice_source_pdf WHERE sha256 = ?", Integer.class, notice.sourcePdfId()) == 0))
       invalid("Source PDF is unavailable. Upload it again.");
     if (notice.sourcePdfId() != null) {
-      jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtext(?))::text", String.class, notice.sourcePdfId());
-      var duplicate = jdbc.queryForList("SELECT payload::text FROM reviewed_notice WHERE payload->>'sourcePdfId' = ? AND id <> ? ORDER BY created_at LIMIT 1",
-          String.class, notice.sourcePdfId(), notice.id());
-      if (!duplicate.isEmpty()) return mapper.readValue(duplicate.get(0), Notice.class);
+      var duplicate = library.duplicateReviewedNotice(notice.id(), notice.sourcePdfId());
+      if (duplicate.isPresent()) {
+        var current = jdbc.queryForObject("SELECT payload::text FROM reviewed_notice WHERE id = ?",
+            String.class, duplicate.get());
+        return mapper.readValue(current, Notice.class);
+      }
     }
     var ocrPages = notice.ocrPages() == null ? List.<Integer>of() : notice.ocrPages();
     if (ocrPages.size() > pdfLimits.maxPages() || ocrPages.stream().anyMatch(p -> p == null || p < 1 || p > pdfLimits.maxPages()))
@@ -203,7 +216,7 @@ public class ReviewedNoticeController {
       if ("true".equals(e.remove("identityConfirmed"))) confirmedKeys.add(key);
       e.put("eventKey", key);
       if (!keys.add(key)) invalid("Duplicate event identity: " + key + ". Review the conflicting records.");
-      events.add(e);
+      events.add(EventClassification.enrich(e));
     }
     // Only explicitly scoped amendments inherit untouched records. Full revisions
     // continue to replace the schedule. Keep the original PDF for inherited evidence.
@@ -252,6 +265,12 @@ public class ReviewedNoticeController {
     jdbc.update("INSERT INTO reviewed_notice (id, payload) VALUES (?, CAST(? AS jsonb)) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload", notice.id(), payload);
     revisions.appendIfChanged(notice.id(), payload);
     projection.project(notice.id());
+    if (notice.sourcePdfId() != null) {
+      byte[] pdf = sourcePdfs.find(notice.sourcePdfId()).getFirst();
+      String filename = notice.source().toLowerCase(java.util.Locale.ROOT).endsWith(".pdf")
+          && notice.source().length() <= 255 ? notice.source() : notice.sourcePdfId() + ".pdf";
+      library.register(notice.id(), notice.title(), filename, pdf);
+    }
     return normalized;
   }
 

@@ -1,15 +1,11 @@
 import type { DashboardNotice } from '../types/dashboard'
+import { distinctExamSittings, eventInterval, localTimestamp } from './eventTiming'
 
 type DeadlineConflict = {
   first: DashboardNotice
   second: DashboardNotice
   minutes: 0
   type: 'deadline-during-exam'
-}
-
-function minutes(time?: string) {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::\d\d)?$/.exec(time ?? '')
-  return match ? Number(match[1]) * 60 + Number(match[2]) : null
 }
 
 function sharedAudience(exam: DashboardNotice, deadline: DashboardNotice) {
@@ -25,12 +21,13 @@ function sharedAudience(exam: DashboardNotice, deadline: DashboardNotice) {
 export function deadlineDuringExam(exams: DashboardNotice[], deadlines: DashboardNotice[]): DeadlineConflict[] {
   const result: DeadlineConflict[] = []
   const seen = new Set<string>()
-  for (const exam of exams) {
-    const start = minutes(exam.startTime), end = minutes(exam.endTime)
-    if (start === null || end === null || end <= start || (exam.startDate && exam.startDate !== exam.date)) continue
+  for (const exam of distinctExamSittings(exams)) {
+    const interval = eventInterval(exam)
+    if (!interval) continue
+    const [start, end] = interval
     for (const deadline of deadlines) {
-      const cutoff = minutes(deadline.endTime || deadline.startTime)
-      if (exam.id === deadline.id || exam.date !== deadline.date || cutoff === null ||
+      const cutoff = localTimestamp(deadline.date, deadline.endTime || deadline.startTime)
+      if (exam.id === deadline.id || cutoff === null ||
           cutoff < start || cutoff >= end || !sharedAudience(exam, deadline)) continue
       const key = exam.id + '|' + deadline.id
       if (seen.has(key)) continue

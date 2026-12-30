@@ -3,8 +3,10 @@ import { compareNoticeEvents, describeEvent } from './revisionDates'
 import type { NoticeEvent } from '../types/notice'
 import { filterDashboardForProfile, revisionEventMatchesProfile, type StudentProfile } from './studentProfile'
 import { daysUntil, localDateString } from './dashboardDates'
+import { eventClass } from './workspaceInsights'
 
 export type DateRevision = {
+  createdAt?: string
   noticeId: string
   number: number
   previousEvents: NoticeEvent[]
@@ -33,7 +35,7 @@ export function buildCampusAlerts(
     alerts.push({
       id: `reminder:${notice.id}:${notice.date}:${window}`,
       title: notice.title,
-      message: `${notice.kind === 'exam' ? 'Exam' : /session|workshop/i.test(notice.category ?? '') || /workshop|session/i.test(notice.title) ? 'Session' : 'Deadline'} ${timing} · ${notice.date}${notice.startDate ? (notice.endTime ? ' · ' + notice.endTime : '') : notice.startTime ? ' · ' + notice.startTime + (notice.endTime ? '–' + notice.endTime : '') : ''}`,
+      message: `${eventClass(notice) === 'Workshop' || /session/i.test(notice.category ?? '') ? 'Session' : eventClass(notice) === 'Other' ? notice.category || 'Event' : eventClass(notice)} ${timing} · ${notice.date}${notice.startTime ? ' · ' + notice.startTime + (notice.endTime ? '–' + notice.endTime : '') : ''}`,
       priority: window === 'soon' ? 'soon' : 'urgent',
       date: notice.date,
       sample: notice.sample,

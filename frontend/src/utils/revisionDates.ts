@@ -8,7 +8,7 @@ export type EventChange = {
   fields: string[]
 }
 
-const comparedFields: (keyof NoticeEvent)[] = ['date', 'startTime', 'endTime', 'reportingTime', 'venue', 'subject', 'branch', 'semester']
+const comparedFields: (keyof NoticeEvent)[] = ['date', 'startDate', 'startTime', 'endTime', 'reportingTime', 'venue', 'subject', 'branch', 'semester', 'eligibility']
 const normalize = (value?: string) => (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
 
 export function compareNoticeEvents(original: NoticeEvent[], revised: NoticeEvent[]): EventChange[] {
@@ -77,6 +77,6 @@ export function compareNoticeEvents(original: NoticeEvent[], revised: NoticeEven
 
 export function describeEvent(event: NoticeEvent | null) {
   if (!event) return '—'
-  return [event.date || 'Date unconfirmed', event.startTime && `${event.startTime}${event.endTime ? '–' + event.endTime : ''}`,
+  return [event.startDate && event.startDate !== event.date ? event.startDate + ' – ' + (event.date || 'Date unconfirmed') : event.date || 'Date unconfirmed', event.startTime && `${event.startTime}${event.endTime ? '–' + event.endTime : ''}`,
     event.reportingTime && 'Reporting ' + event.reportingTime, event.venue && 'Venue ' + event.venue].filter(Boolean).join(' · ')
 }

@@ -27,6 +27,36 @@ public class DocumentLibraryService {
             UUID pdfId, String filename, String sha256, int sizeBytes) {}
 
     public record Registration(Version version, boolean duplicate) {}
+    public record Series(UUID id, String title, List<Version> versions) {}
+
+    @Transactional(readOnly = true)
+    public List<Series> list() {
+        record Header(UUID id, String title) {}
+        var headers = jdbc.query("SELECT id, title FROM document_series ORDER BY created_at DESC",
+            (rs, row) -> new Header(rs.getObject("id", UUID.class), rs.getString("title")));
+        return headers.stream().map(h -> new Series(h.id(), h.title(), history(h.id()))).toList();
+    }
+
+    /** Called within the save transaction, before any notice is changed. */
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public Optional<UUID> duplicateReviewedNotice(UUID requestedId, String hash) {
+        if (hash == null || !hash.matches("[a-f0-9]{64}")) return Optional.empty();
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtext(?))::text", String.class, hash);
+        return jdbc.query("""
+            WITH matches AS (
+                SELECT id FROM reviewed_notice WHERE payload->>'sourcePdfId' = ?
+                UNION
+                SELECT notice_id FROM notice_revision WHERE payload->>'sourcePdfId' = ?
+                UNION
+                SELECT v.series_id FROM document_version v
+                JOIN document_pdf p ON p.id = v.pdf_id WHERE p.sha256 = ?
+            )
+            SELECT n.id FROM matches m JOIN reviewed_notice n ON n.id = m.id
+            WHERE n.id <> ? OR n.payload->>'sourcePdfId' IS DISTINCT FROM ?
+            ORDER BY (n.id = ?) DESC, n.created_at, n.id LIMIT 1
+            """, (rs, row) -> rs.getObject("id", UUID.class),
+            hash, hash, hash, requestedId, hash, requestedId).stream().findFirst();
+    }
 
     private String hash(byte[] bytes) {
         try {

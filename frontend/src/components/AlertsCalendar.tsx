@@ -3,6 +3,7 @@ import { Bell, CalendarDays, ChevronLeft, ChevronRight, Download } from 'lucide-
 import type { DashboardNotice } from '../types/dashboard'
 import { formatNoticeDate, localDateString } from '../utils/dashboardDates'
 import { buildCampusAlerts, calendarMonth, downloadCalendar, type DateRevision } from '../utils/academicCalendar'
+import type { EventOverlap } from '../utils/workspaceInsights'
 import { buttonStyles } from './ui/buttonStyles'
 import { filterDashboardForProfile, type StudentProfile } from '../utils/studentProfile'
 
@@ -22,12 +23,13 @@ function readDismissed(): string[] {
   }
 }
 
-export function AlertsCalendar({ notices, profile = null, revisions, titles, revisionError }: {
+export function AlertsCalendar({ notices, profile = null, revisions, titles, revisionError, conflicts = [] }: {
   notices: DashboardNotice[]
   profile?: StudentProfile | null
   revisions: DateRevision[]
   titles: Record<string, string>
   revisionError: boolean
+  conflicts?: EventOverlap[]
 }) {
   const [today, setToday] = useState(currentCalendarDate)
   const todayKey = localDateString(today)
@@ -99,6 +101,11 @@ export function AlertsCalendar({ notices, profile = null, revisions, titles, rev
         </div>
         <p className="text-sm text-slate-600">In-app reminders for the next seven days and changes to reviewed dates.</p>
         {qaDate && <p role="status" className="rounded bg-amber-100 p-2 text-sm text-amber-950">QA workspace · Simulated alert date {localDateString(today)}</p>}
+        {conflicts.filter(c => c.first.date >= todayKey).map(c => <p key={c.first.id + '|' + c.second.id}
+          className="rounded border border-amber-400 p-3" role="status">
+          Schedule conflict · {c.first.title} / {c.second.title} · {c.first.date} ·
+          {' '}{c.type === 'deadline-during-exam' ? 'Deadline during exam' : c.minutes + ' minutes overlap'}
+        </p>)}
         {revisionError && <p role="alert" className="text-sm text-amber-800">Revision alerts could not be loaded.</p>}
         <button type="button" className={buttonStyles('text')} onClick={() => setShowDismissed(!showDismissed)}>
           {showDismissed ? 'Show active alerts' : 'Show dismissed alerts'}

@@ -13,7 +13,7 @@ public class NoticeRevisionStore {
   private final ObjectMapper mapper;
 
   public record Revision(int number, String createdAt, Notice notice) {}
-  public record DateRevision(UUID noticeId, int number, List<Map<String, String>> previousEvents,
+  public record DateRevision(UUID noticeId, int number, String createdAt, List<Map<String, String>> previousEvents,
                              List<Map<String, String>> currentEvents) {}
 
   public NoticeRevisionStore(JdbcTemplate jdbc, ObjectMapper mapper) {
@@ -40,7 +40,7 @@ public class NoticeRevisionStore {
     for (var event : events) {
       var fields = new java.util.TreeMap<String,String>();
       for (String key : List.of("eventKey", "subject", "paperCode", "branch", "semester", "kind",
-          "category", "action", "date", "startTime", "endTime", "reportingTime", "examType", "venue", "reviewIssue")) {
+          "category", "action", "eligibility", "registrationStatus", "date", "startDate", "startTime", "endTime", "reportingTime", "examType", "venue", "reviewIssue")) {
         fields.put(key, event.getOrDefault(key, "").strip().replaceAll("\u0020+", " "));
       }
       if (fields.get("eventKey").startsWith("review|")) fields.put("eventKey", "");
@@ -61,7 +61,7 @@ public class NoticeRevisionStore {
   public List<DateRevision> latestDateRevisions() throws Exception {
     var revisions = new ArrayList<DateRevision>();
     String sql = """
-        SELECT latest.notice_id, latest.revision_number, latest.payload::text AS current_payload,
+        SELECT latest.notice_id, latest.revision_number, latest.created_at, latest.payload::text AS current_payload,
                previous.payload::text AS previous_payload
         FROM (
           SELECT DISTINCT ON (notice_id) * FROM notice_revision
@@ -74,7 +74,8 @@ public class NoticeRevisionStore {
       Notice current = mapper.readValue((String) row.get("current_payload"), Notice.class);
       Notice previous = mapper.readValue((String) row.get("previous_payload"), Notice.class);
       revisions.add(new DateRevision((UUID) row.get("notice_id"),
-          ((Number) row.get("revision_number")).intValue(), previous.events(), current.events()));
+          ((Number) row.get("revision_number")).intValue(),
+          ((java.sql.Timestamp) row.get("created_at")).toInstant().toString(), previous.events(), current.events()));
     }
     return revisions;
   }

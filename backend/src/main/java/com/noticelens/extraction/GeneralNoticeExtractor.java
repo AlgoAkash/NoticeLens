@@ -6,7 +6,7 @@ import java.util.regex.*;
 /** Labelled campus milestones. Unlabelled prose is never promoted to a deadline. */
 public class GeneralNoticeExtractor {
   private static final Pattern LABEL = Pattern.compile("(?i)^([A-Z][A-Z0-9 ,()/-]{1,85}?)(?:\\s*:\\s*|\\s+(?=closes?\\b|planned for\\b|published on\\b))(.+)$");
-  private static final Pattern ACTION = Pattern.compile("(?i)\\b(registration|applications?|submission|assessment|interviews?|verification|fee|list|review|workshop|session|talk|trials?|collection|return|allotment|orientation|appointment|form|expression of interest)\\b");
+  private static final Pattern ACTION = Pattern.compile("(?i)\\b(registration|applications?|submission|assessment|interviews?|verification|fee|list|review|workshop|session|talk|trials?|collection|return|allotment|orientation|appointment|form|expression of interest|demo|fair|exhibit|webinar|results?|announcement|shortlist|presentation|deadline)\\b");
   private static final Pattern BRANCH = Pattern.compile("(?i)\\b(CSIT|CSE|ECE|EEE|EE|IT|ME|CE|CH|FT|BT-[A-Z0-9-]+)\\b");
   private static final Pattern SEM = Pattern.compile("(?i)\\bsem(?:ester)?s?\\s+([1-8](?:\\s*(?:,\\s*(?:and\\s+)?|and\\s+|or\\s+)[1-8])*)");
   private static final Pattern TIME = Pattern.compile("(?i)\\b([01]?\\d|2[0-3]):([0-5]\\d)\\b");
@@ -48,7 +48,7 @@ public class GeneralNoticeExtractor {
         }
         if (line.matches("(?i).*(?:issued:|published:|ref:|synthetic|background|reference period).*")) continue;
         Matcher sem = SEM.matcher(line);
-        if (sem.find() && !line.contains(":") && (line.length() < 95 || line.matches("(?i)all branches.*"))) {
+        if (sem.find() && !line.matches("(?i)^(?:subject|paper|exam|date)\\s*:.*") && (line.length() < 95 || line.matches("(?i)all branches.*"))) {
           semester = semesters(sem.group(1));
           var branches = new LinkedHashSet<String>();
           String scope = line.split(";")[0].replaceFirst("(?i)\\.\\s*Minimum.*", "");
@@ -63,14 +63,17 @@ public class GeneralNoticeExtractor {
           branch = "ALL"; audience = line; continue;
         }
         var found = dates.matches(line, dayFirst, period);
-        if (found.isEmpty() && line.matches("(?i)^(?:Expression of interest closes .+working days.*|Interviews will be announced separately.*)")) {
-          String title = line.toLowerCase(Locale.ROOT).startsWith("interviews") ? "Interviews" : "Expression of interest";
+        if (found.isEmpty() && (line.matches("(?i)^.+(?:working days? after|to be announced|\\bTBD\\b|\\bTBA\\b|announced separately).*")
+            || line.matches("(?i)^Expression of interest closes .+working days.*"))
+            && ACTION.matcher(line).find()) {
+          String title = line.contains(":") ? line.substring(0, line.indexOf(':')).strip()
+              : line.replaceFirst("(?i)\\s+(?:closes?|will be announced).*$", "").strip();
           var flagged = new LinkedHashMap<String,String>();
-          flagged.put("subject", title); flagged.put("kind", "deadline"); flagged.put("category", category(title));
+          flagged.put("subject", title); flagged.put("kind", kind(title)); flagged.put("category", category(title));
           flagged.put("branch", branch); flagged.put("semester", semester); flagged.put("eligibility", audience);
           flagged.put("sourcePage", Integer.toString(page.number())); flagged.put("evidence", line);
           flagged.put("action", title); flagged.put("date", ""); flagged.put("reviewIssue", "Date not specified or requires a working-day calendar");
-          String key = StructuredNoticeEventExtractor.key(series, "deadline", branch, semester, "", "", title);
+          String key = StructuredNoticeEventExtractor.key(series, kind(title), branch, semester, "", "", title);
           flagged.put("eventKey", key); byKey.put(key, flagged);
           issues.add("Page " + page.number() + ": " + title + " needs a confirmed date.");
           continue;
@@ -91,7 +94,10 @@ public class GeneralNoticeExtractor {
         } else if (line.matches("(?i)^All branches,?\\s+semester\\s+\\d+\\.\\s*Return borrowed books by.*") && !found.isEmpty()) {
           title = "Book return";
         } else if (label.matches() && ACTION.matcher(label.group(1)).find()) {
-          title = label.group(1).strip();
+          if (!found.isEmpty()) {
+            title = line.substring(0, found.getFirst().start()).strip()
+                .replaceFirst("(?i)\\s+(?:on|for|by|at)$", "").replaceFirst("\\s*:$", "").strip();
+          } else title = label.group(1).strip();
           if (found.isEmpty()) { pending = title; continue; }
         } else if (found.isEmpty() && line.length() < 85 && ACTION.matcher(line).find()
             && !line.contains(":") && !line.contains(".")) {
@@ -106,15 +112,19 @@ public class GeneralNoticeExtractor {
           found = List.of(found.get(1));
         String category = category(title);
         var event = new LinkedHashMap<String,String>();
-        event.put("subject", title); event.put("kind", "deadline"); event.put("category", category);
+        String kind = kind(title);
+        event.put("subject", title); event.put("kind", kind); event.put("category", category);
         event.put("branch", branch); event.put("semester", semester); event.put("eligibility", audience);
         event.put("sourcePage", Integer.toString(page.number())); event.put("evidence", evidence);
-        String action = title.replaceFirst("(?i)\\s+(?:closes?|deadline|cutoff)$", "").strip();
+        String action = title.replaceFirst("(?i)\\s+(?:deadline|cutoff|closes?)$", "").strip();
         action = action.replaceFirst("(?i)\\bapplications$","application");
         event.put("action", action);
-        event.put("eventKey", StructuredNoticeEventExtractor.key(series, "deadline", branch, semester, "", "", action));
-        String issue = found.size() != 1 ? "Conflicting dates" : found.get(0).issue();
-        event.put("date", issue == null ? found.get(0).date() : "");
+        event.put("eventKey", StructuredNoticeEventExtractor.key(series, kind, branch, semester, "", "", action));
+        boolean range = found.size() == 2 && line.substring(found.get(0).end(), found.get(1).start()).strip().matches("(?i).*(?:\\bto\\b|[–—]).*");
+        if (range && found.get(0).issue() == null) event.put("startDate", found.get(0).date());
+        String issue = range ? found.get(0).issue() != null ? found.get(0).issue() : found.get(1).issue()
+            : found.size() != 1 ? "Conflicting dates" : found.get(0).issue();
+        event.put("date", issue == null ? found.getLast().date() : "");
         Matcher tm = TIME.matcher(line);
         var times = new ArrayList<String>();
         while (tm.find()) times.add(String.format(Locale.ROOT, "%02d:%s", Integer.parseInt(tm.group(1)), tm.group(2)));
@@ -149,11 +159,27 @@ public class GeneralNoticeExtractor {
 
   private String category(String title) {
     String t = title.toLowerCase(Locale.ROOT);
+    if (t.contains("registration")) return "Registration";
+    if (t.contains("shortlist")) return "Selection";
+    if (t.contains("result")) return "Results";
+    if (t.contains("announcement")) return "Milestone";
+    if (t.contains("verification")) return "Verification";
+    if (t.contains("interview")) return "Interview";
+    if (t.matches(".*\\b(workshop|session|talk|demo|orientation|webinar|fair|exhibit)\\b.*")) return "Session";
+    if (t.contains("review") || t.contains("presentation")) return "Review";
     if (t.contains("fee") || t.contains("payment")) return "Fees";
     if (t.contains("trials")) return "Sports";
     if (t.contains("scholarship") || t.contains("applications")) return "Application";
-    if (t.contains("interview") || t.contains("assessment")) return "Placement";
+    if (t.contains("assessment")) return "Placement";
     if (t.contains("workshop") || t.contains("session") || t.contains("talk")) return "Session";
+    if (t.contains("submission")) return "Submission";
     return "Campus deadline";
+  }
+
+  private String kind(String title) {
+    String t = title.toLowerCase(Locale.ROOT);
+    if (t.matches(".*\\b(opens?|opening)\\b.*")) return "date";
+    if (t.matches(".*\\b(deadline|closes?|cutoff|submission|payment|applications?|fee|last date)\\b.*")) return "deadline";
+    return "date";
   }
 }

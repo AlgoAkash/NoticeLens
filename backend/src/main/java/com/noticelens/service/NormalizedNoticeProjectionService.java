@@ -53,9 +53,8 @@ public class NormalizedNoticeProjectionService {
             UPDATE deadlines SET status = 'SUPERSEDED',
                 decision_reason = 'Historical reviewed snapshot'
             WHERE status = 'ACTIVE' AND notice_id IN (
-                SELECT id FROM notices WHERE reviewed_notice_id = ?
-                    AND reviewed_revision_number < ?)
-            """, noticeId, latest);
+                SELECT id FROM notices WHERE reviewed_notice_id = ?)
+            """, noticeId);
 
         int projected = 0;
         int skipped = 0;
@@ -111,8 +110,8 @@ public class NormalizedNoticeProjectionService {
             INSERT INTO deadlines (notice_id, student_category_id,
                 event_key, deadline_date, source_page, canonical_event_key,
                 subject, paper_code, event_kind, exam_type, reporting_time,
-                start_time, end_time, venue, status, decision_reason)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                start_time, end_time, venue, start_date, status, decision_reason)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT (notice_id, student_category_id, event_key)
             DO UPDATE SET status = EXCLUDED.status,
                 decision_reason = EXCLUDED.decision_reason,
@@ -121,11 +120,12 @@ public class NormalizedNoticeProjectionService {
                 subject = EXCLUDED.subject,
                 reporting_time = EXCLUDED.reporting_time,
                 start_time = EXCLUDED.start_time,
-                end_time = EXCLUDED.end_time, venue = EXCLUDED.venue
+                end_time = EXCLUDED.end_time, venue = EXCLUDED.venue,
+                start_date = EXCLUDED.start_date
             """, noticeRowId, categoryId, scopedKey(noticeId, e.key()),
             e.date(), e.sourcePage(), e.key(), e.subject(), e.paperCode(),
             e.kind(), e.examType(), e.reportingTime(), e.startTime(),
-            e.endTime(), e.venue(), active ? "ACTIVE" : "SUPERSEDED",
+            e.endTime(), e.venue(), e.startDate(), active ? "ACTIVE" : "SUPERSEDED",
             active ? "Confirmed reviewed event" : "Historical reviewed snapshot");
     }
 
@@ -141,17 +141,17 @@ public class NormalizedNoticeProjectionService {
                 AND d2.event_key = d1.event_key
                 AND d2.student_category_id = d1.student_category_id
             WHERE n1.reviewed_notice_id = ?
-                AND (d1.deadline_date, d1.start_time, d1.end_time,
+                AND (d1.deadline_date, d1.start_date, d1.start_time, d1.end_time,
                      d1.reporting_time, d1.venue, d1.student_category_id)
                 IS DISTINCT FROM
-                    (d2.deadline_date, d2.start_time, d2.end_time,
+                    (d2.deadline_date, d2.start_date, d2.start_time, d2.end_time,
                      d2.reporting_time, d2.venue, d2.student_category_id)
             ON CONFLICT DO NOTHING
             """, noticeId);
     }
         private record Event(String key, String branch, short semester,
                          String category, String subject, String paperCode,
-                         String kind, String examType, LocalDate date,
+                         String kind, String examType, LocalDate date, LocalDate startDate,
                          LocalTime reportingTime, LocalTime startTime,
                          LocalTime endTime, Integer sourcePage, String venue) {}
 
@@ -199,15 +199,17 @@ public class NormalizedNoticeProjectionService {
 
         try {
             LocalDate date = LocalDate.parse(value(event, "date"));
+            LocalDate startDate = value(event, "startDate").isEmpty() ? null : LocalDate.parse(value(event, "startDate"));
+            if (startDate != null && startDate.isAfter(date)) return null;
             LocalTime reporting = optionalTime(value(event, "reportingTime"));
             LocalTime start = optionalTime(value(event, "startTime"));
             LocalTime end = optionalTime(value(event, "endTime"));
-            if (start != null && end != null && !start.isBefore(end)) return null;
+            if (start != null && end != null && (startDate == null || startDate.equals(date)) && !start.isBefore(end)) return null;
             String pageText = value(event, "sourcePage");
             Integer page = pageText.isEmpty() ? null : Integer.valueOf(pageText);
             if (page != null && page < 1) return null;
             return new Event(key, branch, Short.parseShort(semester), category,
-                subject, paperCode, kind, examType, date, reporting, start,
+                subject, paperCode, kind, examType, date, startDate, reporting, start,
                 end, page, value(event, "venue"));
         } catch (DateTimeException | NumberFormatException ex) {
             return null;

@@ -55,6 +55,15 @@ export function NoticeReview({ text, source, sourcePdfId, ocrPages = [], academi
     <section id={noticeId ? 'revision-review-' + noticeId : 'notice-review'} aria-label="Notice review" className="mt-4 space-y-3 rounded-lg border border-slate-300 p-4 text-sm">
       <h3 className="text-lg font-semibold">Notice review</h3>
       <p>Correct each event and confirm flagged records before they appear on the dashboard.</p>
+      <section className="rounded-lg border border-slate-300 p-3" aria-label="Extraction quality summary">
+        <h4 className="font-semibold">Extraction quality summary</h4>
+        <p>{events.length} events detected · {events.filter(e => e.reviewIssue).length} flagged for review</p>
+        <p>{events.filter(e => !e.date).length} missing dates · {events.filter(e => !e.subject?.trim()).length} missing titles</p>
+        <p>Exams without a paper code or academic scope · {events.filter(e => e.kind === 'exam' && (!e.paperCode || !e.branch || !e.semester)).length}</p>
+        {events.some(e => e.reviewIssue) && <details><summary className="cursor-pointer">Review flagged events</summary>
+          <ul>{events.filter(e => e.reviewIssue).map((e, i) => <li key={i}>{e.subject || 'Untitled event'} · {e.reviewIssue}</li>)}</ul>
+        </details>}
+      </section>
       {ocrPages.length > 0 && <div className="rounded-lg bg-amber-100 p-3 text-amber-950">
         <p>OCR was used on {ocrPages.length} page(s). Check subjects, dates and times against the original PDF.</p>
         <label><input type="checkbox" checked={ocrChecked} onChange={e => setOcrChecked(e.target.checked)} /> I reviewed the OCR results</label>
