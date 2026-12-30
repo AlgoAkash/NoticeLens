@@ -1,5 +1,6 @@
 export type NoticeEvent = {
   date: string
+  startDate?: string
   kind: string
   eventKey?: string
   subject?: string
@@ -18,6 +19,7 @@ export type NoticeEvent = {
   reviewIssue?: string
   identityConfirmed?: string
   eligibility?: string
+  registrationStatus?: string
   sourcePdfId?: string
 }
 

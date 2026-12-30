@@ -23,8 +23,10 @@ public class ExamConflictService {
     }
 
     private Optional<Exam> parse(UUID id, Map<String, String> event) {
-        if (!"exam".equalsIgnoreCase(value(event, "kind"))
-                || !value(event, "reviewIssue").isEmpty()) {
+        boolean exam = "exam".equalsIgnoreCase(value(event, "kind"));
+        boolean session = value(event, "category").matches("(?i)session|workshop")
+                || value(event, "subject").toLowerCase(Locale.ROOT).contains("workshop");
+        if ((!exam && !session) || !value(event, "reviewIssue").isEmpty()) {
             return Optional.empty();
         }
         String branch = normalize(event, "branch");
@@ -32,6 +34,10 @@ public class ExamConflictService {
         String paper = normalize(event, "paperCode");
         String type = normalize(event, "examType");
         String subject = value(event, "subject");
+        if (!exam && session) {
+            if (paper.isEmpty()) paper = subject.toUpperCase(Locale.ROOT);
+            if (type.isEmpty()) type = "SESSION";
+        }
         if (branch.isEmpty() || !semester.matches("[1-8]")
                 || paper.isEmpty() || type.isEmpty() || subject.isEmpty()) {
             return Optional.empty();

@@ -70,12 +70,12 @@ public class NormalizedNoticeProjectionService {
             }
             for (var event : notice.events()) {
                 String key = value(event, "eventKey");
-                Event mapped = counts.get(key) == 1 ? mapEvent(event) : null;
-                if (mapped == null) {
+                var audiences = counts.get(key) == 1 ? mapAudiences(event) : List.<Event>of();
+                if (audiences.isEmpty()) {
                     if (active) skipped++;
                     continue;
                 }
-                upsertEvent(rowId, noticeId, mapped, active);
+                for (Event mapped : audiences) upsertEvent(rowId, noticeId, mapped, active);
                 if (active) projected++;
             }
         }
@@ -139,6 +139,7 @@ public class NormalizedNoticeProjectionService {
             JOIN deadlines d1 ON d1.notice_id = n1.id
             JOIN deadlines d2 ON d2.notice_id = n2.id
                 AND d2.event_key = d1.event_key
+                AND d2.student_category_id = d1.student_category_id
             WHERE n1.reviewed_notice_id = ?
                 AND (d1.deadline_date, d1.start_time, d1.end_time,
                      d1.reporting_time, d1.venue, d1.student_category_id)
@@ -153,6 +154,27 @@ public class NormalizedNoticeProjectionService {
                          String kind, String examType, LocalDate date,
                          LocalTime reportingTime, LocalTime startTime,
                          LocalTime endTime, Integer sourcePage, String venue) {}
+
+    private List<Event> mapAudiences(Map<String, String> event) {
+        String branch = value(event, "branch");
+        String semester = value(event, "semester");
+        if ("exam".equals(value(event, "kind")) && (branch.isEmpty() || semester.isEmpty()))
+            return List.of();
+        String[] branches = branch.isEmpty() ? new String[]{"ALL"} : branch.split("[,|]");
+        String[] semesters = semester.isEmpty() ? new String[]{"1","2","3","4","5","6","7","8"}
+            : semester.replaceFirst("(?i)^SEM(?:ESTER)?\\s*", "").split("[,|]");
+        var result = new ArrayList<Event>();
+        for (String b : new LinkedHashSet<>(Arrays.asList(branches))) {
+            for (String s : new LinkedHashSet<>(Arrays.asList(semesters))) {
+                var scoped = new HashMap<>(event);
+                scoped.put("branch", b.strip());
+                scoped.put("semester", s.strip());
+                Event mapped = mapEvent(scoped);
+                if (mapped != null) result.add(mapped);
+            }
+        }
+        return result;
+    }
 
     private Event mapEvent(Map<String, String> event) {
         String key = value(event, "eventKey");

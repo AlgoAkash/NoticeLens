@@ -16,6 +16,26 @@ class NormalizedNoticeProjectionServiceTest {
     @Autowired ReviewedNoticeController controller;
     @Autowired NormalizedNoticeProjectionService projection;
     @Autowired JdbcTemplate jdbc;
+    @Autowired com.noticelens.service.SourcePdfStore sourcePdfs;
+
+    @Test
+    void savingProjectsMultiAudienceDeadlinesAndDeduplicatesPdf() throws Exception {
+        String hash = sourcePdfs.save("synthetic projection PDF bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        UUID id = UUID.randomUUID();
+        var events = List.of(
+            Map.of("kind", "deadline", "subject", "Applications", "date", "2027-01-27", "branch", "ALL", "semester", "3,5"),
+            Map.of("kind", "deadline", "subject", "Documents", "date", "2027-01-23", "branch", "ALL", "semester", "3,5"),
+            Map.of("kind", "deadline", "subject", "Provisional list", "date", "2027-01-30", "branch", "ALL", "semester", "3,5"));
+        var notice = new Notice(id, "Scholarship", "Synthetic", "Test text", List.of(), events,
+            List.of(), "SCHOLARSHIP-TEST", hash, List.of());
+        controller.save(notice);
+        assertEquals(6, count(id, "ACTIVE")); // Three events, each for semesters 3 and 5.
+        var duplicate = new Notice(UUID.randomUUID(), "Copy", "Synthetic", "Test text", List.of(),
+            events, List.of(), "SCHOLARSHIP-TEST", hash, List.of());
+        assertEquals(id, controller.save(duplicate).id());
+        assertEquals(0, jdbc.queryForObject("SELECT count(*) FROM reviewed_notice WHERE id = ?",
+            Integer.class, duplicate.id()));
+    }
 
     private Map<String, String> exam(String code, String date) {
         return Map.of("kind", "exam", "subject", "Test " + code,

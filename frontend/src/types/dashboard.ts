@@ -2,7 +2,8 @@ export type DashboardNotice = {
   id: string
   title: string
   date: string
-  kind: 'deadline' | 'exam'
+  startDate?: string
+  kind: 'date' | 'deadline' | 'exam'
   source: string
   text: string
   sourcePage?: string
@@ -15,6 +16,7 @@ export type DashboardNotice = {
   paperCode?: string
   subject?: string
   examType?: string
+  category?: string
   branch?: string
   semester?: string
   startTime?: string

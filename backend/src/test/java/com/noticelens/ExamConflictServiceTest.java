@@ -9,6 +9,15 @@ import static org.junit.jupiter.api.Assertions.*;
 class ExamConflictServiceTest {
     private final ExamConflictService service = new ExamConflictService();
 
+    @Test
+    void detectsOverlappingCampusSessions() {
+        var a = Map.of("kind", "deadline", "category", "Session", "subject", "Industry skills workshop",
+            "branch", "CSIT", "semester", "5", "date", "2027-01-22", "startTime", "11:30", "endTime", "13:00");
+        var b = Map.of("kind", "deadline", "category", "Session", "subject", "Prototype review",
+            "branch", "CSIT", "semester", "5", "date", "2027-01-22", "startTime", "11:00", "endTime", "12:30");
+        assertEquals(1, service.detect(List.of(notice(List.of(a, b)))).size());
+    }
+
     private Map<String, String> exam(String code, String branch,
             String semester, String date, String start, String end) {
         return Map.of("kind", "exam", "paperCode", code,

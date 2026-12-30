@@ -19,6 +19,7 @@ public class GeneralNoticeExtractor {
     var byKey = new LinkedHashMap<String,Map<String,String>>();
     var issues = new ArrayList<String>();
     boolean dayFirst = doc.text().toUpperCase(Locale.ROOT).contains("DD/MM/YYYY");
+    var period = dates.period(doc.text());
     String eligibility = "", globalBranch = "", globalSemester = "", globalAudience = "";
     for (String line : doc.text().split("\\R")) {
       if (line.matches("(?i).*(minimum CGPA|existing hostel residents|only eligible applicants).*")) eligibility = line.strip();
@@ -33,7 +34,7 @@ public class GeneralNoticeExtractor {
       for (String raw : page.lines()) {
         for (String sentence : raw.strip().split("\\.\\s+")) {
           Matcher v = VENUE.matcher(sentence);
-          if (v.matches() && dates.matches(sentence, dayFirst).isEmpty())
+          if (v.matches() && dates.matches(sentence, dayFirst, period).isEmpty())
             venues.put(v.group(1).toLowerCase(Locale.ROOT), v.group(2).strip());
         }
       }
@@ -56,12 +57,12 @@ public class GeneralNoticeExtractor {
           branch = line.toLowerCase(Locale.ROOT).contains("all branches") ? "ALL" : String.join(",", branches);
           audience = line + (eligibility.isEmpty() ? "" : " · " + eligibility);
           pending = "";
-          if (dates.matches(line, dayFirst).isEmpty()) continue;
+          if (dates.matches(line, dayFirst, period).isEmpty()) continue;
         }
         if (line.matches("(?i).*(?:open to all departments|all students).*")) {
           branch = "ALL"; audience = line; continue;
         }
-        var found = dates.matches(line, dayFirst);
+        var found = dates.matches(line, dayFirst, period);
         if (found.isEmpty() && line.matches("(?i)^(?:Expression of interest closes .+working days.*|Interviews will be announced separately.*)")) {
           String title = line.toLowerCase(Locale.ROOT).startsWith("interviews") ? "Interviews" : "Expression of interest";
           var flagged = new LinkedHashMap<String,String>();
@@ -79,6 +80,12 @@ public class GeneralNoticeExtractor {
         Matcher extension = EXTENSION.matcher(line);
         if (continuation.matches() && !pending.isEmpty() && !found.isEmpty()) {
           title = pending; evidence = pending + "\n" + line;
+        } else if (!found.isEmpty() && found.get(0).start() == 0
+            && line.substring(found.get(0).end()).matches("^\\s*(?:\\||[–—])\\s*.+")) {
+          String tail = line.substring(found.get(0).end()).replaceFirst("^\\s*(?:\\||[–—])\\s*", "");
+          String candidate = tail.split("\\s*\\|\\s*")[0].strip();
+          if (ACTION.matcher(candidate).find()) title = candidate;
+          else continue;
         } else if (extension.find() && found.size() == 2) {
           title = extension.group(1).strip();
         } else if (line.matches("(?i)^All branches,?\\s+semester\\s+\\d+\\.\\s*Return borrowed books by.*") && !found.isEmpty()) {

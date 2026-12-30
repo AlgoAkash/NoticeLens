@@ -39,8 +39,11 @@ public class StructuredNoticeEventExtractor {
   private record Subject(String branch, String semester, String code, String title, String evidence) {}
 
   public Result extract(PdfTextExtractor.Document document) {
+    var tracker = new TrackerNoticeExtractor();
+    if (tracker.supports(document)) return tracker.extract(document);
     String series = series(document.text());
     boolean dayFirst = document.text().toUpperCase(Locale.ROOT).contains("DD/MM/YYYY");
+    var period = dates.period(document.text());
     var events = new ArrayList<Map<String, String>>();
     var issues = new ArrayList<String>();
     for (var page : document.pages()) {
@@ -59,13 +62,13 @@ public class StructuredNoticeEventExtractor {
         // Some datesheets put the academic context in a section header and
         // the paper code and title on the line immediately before the date.
         Matcher paper = CODE_TITLE.matcher(line);
-        if (paper.matches() && dates.matches(line, dayFirst).isEmpty()) {
+        if (paper.matches() && dates.matches(line, dayFirst, period).isEmpty()) {
           if (pending != null) add(events, issues, series, pending, "exam", "Theory", "Exam", page.number(), pending.evidence(), List.of());
           pending = new Subject(branch, semester, paper.group(1), paper.group(2).strip(), line);
           continue;
         }
         if (pending != null) {
-          var nextDates = dates.matches(line, dayFirst);
+          var nextDates = dates.matches(line, dayFirst, period);
           String prefix = nextDates.isEmpty() ? "" : line.substring(0, nextDates.get(0).start()).strip();
           boolean continuation = !nextDates.isEmpty() && (prefix.isEmpty()
               || prefix.matches("(?i)(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?")
@@ -104,7 +107,7 @@ public class StructuredNoticeEventExtractor {
           labelSubject = subjectLabel.group(1).strip(); subjectEvidence = line; pending = null;
         }
         if (codeLabel.matches()) { labelCode = codeLabel.group(1); codeEvidence = line; pending = null; }
-        var matches = dates.matches(line, dayFirst);
+        var matches = dates.matches(line, dayFirst, period);
         if (PUBLISHED.matcher(line).find()) { pending = null; continue; }
         Matcher row = ROW.matcher(line);
         if (row.find() && !matches.isEmpty()) {
