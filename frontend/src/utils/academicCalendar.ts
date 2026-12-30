@@ -1,12 +1,13 @@
 import type { DashboardNotice } from '../types/dashboard'
-import { compareNoticeDates } from './revisionDates'
+import { compareNoticeEvents, describeEvent } from './revisionDates'
+import type { NoticeEvent } from '../types/notice'
 import { daysUntil, localDateString } from './dashboardDates'
 
 export type DateRevision = {
   noticeId: string
   number: number
-  previousEvents: { date: string; kind: string }[]
-  currentEvents: { date: string; kind: string }[]
+  previousEvents: NoticeEvent[]
+  currentEvents: NoticeEvent[]
 }
 
 export type CampusAlert = {
@@ -37,17 +38,16 @@ export function buildCampusAlerts(
     })
   }
   for (const revision of revisions) {
-    const changes = compareNoticeDates(revision.previousEvents, revision.currentEvents)
-    if (!changes.length || !titles[revision.noticeId]) continue
-    const message = changes.map(change => {
-      const subjects = change.to ? [...new Set(notices.filter(n => n.id.startsWith(revision.noticeId + '-') &&
-        n.date === change.to && n.kind === change.kind && n.title !== titles[revision.noticeId]).map(n => n.title))] : []
-      const names = subjects.length ? ' · ' + subjects.slice(0, 3).join(', ') + (subjects.length > 3 ? ` +${subjects.length - 3} more` : '') : ''
-      if (change.from && change.to) return `${change.kind}: ${change.from} → ${change.to}` + names
-      return (change.to ? `${change.kind} added: ${change.to}` : `${change.kind} removed: ${change.from}`) + names
-    }).join('; ')
-    alerts.push({ id: `revision:${revision.noticeId}:${revision.number}`,
-      title: titles[revision.noticeId], message, priority: 'updated' })
+    const changes = compareNoticeEvents(revision.previousEvents, revision.currentEvents)
+    for (const change of changes) {
+      if (change.status === 'unchanged') continue
+      const event = change.revised ?? change.previous
+      alerts.push({ id: `revision:${revision.noticeId}:${revision.number}:${change.key || 'unknown'}`,
+        title: event?.subject || titles[revision.noticeId] || 'Campus notice',
+        message: change.status === 'review' ? 'Revision needs review' :
+          `${change.status}: ${describeEvent(change.previous)} → ${describeEvent(change.revised)}`,
+        priority: 'updated' })
+    }
   }
   const rank = { urgent: 0, updated: 1, soon: 2 }
   return alerts.sort((a, b) => rank[a.priority] - rank[b.priority] ||

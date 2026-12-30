@@ -11,6 +11,7 @@ export function preferredTheme(): Theme {
 
 export function applyTheme(theme: Theme, persist = false) {
   document.documentElement.dataset.theme = theme
+  document.documentElement.classList.toggle('dark', theme === 'dark')
   document.documentElement.style.colorScheme = theme
   if (persist) {
     try { window.localStorage.setItem(key, theme) } catch { /* Theme still applies for this session. */ }

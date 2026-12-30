@@ -60,3 +60,122 @@ html[data-theme="dark"] .workspace-panel :is(input, select, textarea) option {
   color: #f1f5f9;
 }
 html[data-theme="dark"] .workspace-panel :is(input, textarea)::placeholder { color: #aab8ce; }
+html[data-magicui-theme-vt="active"]::view-transition-old(root),
+html[data-magicui-theme-vt="active"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-magicui-theme-vt="active"]::view-transition-group(root) {
+  animation-duration: var(--magicui-theme-toggle-vt-duration);
+}
+html[data-magicui-theme-vt="active"]::view-transition-new(root) {
+  clip-path: var(--magicui-theme-vt-clip-from);
+}
+.review-record > summary::marker { color: #6366f1; }
+.review-record[open] > summary { background: #6366f10b; }
+
+.analysis-loader {
+  background: rgb(23 37 84 / 0.38);
+  backdrop-filter: blur(5px);
+}
+.analysis-loader-panel {
+  background: #fff;
+  color: #17213b;
+  border-color: #c7d2fe;
+}
+.analysis-loader-accent { color: #4338ca; }
+.analysis-loader-muted { color: #64748b; }
+.analysis-loader-cancel { border-color: #cbd5e1; color: #475569; }
+.analysis-loader-cancel:hover { background: #eef2ff; }
+html[data-theme="dark"] .analysis-loader { background: rgb(15 23 42 / 0.72); }
+html[data-theme="dark"] .analysis-loader-panel { background: #1e293b; color: #f1f5f9; border-color: #475569; }
+html[data-theme="dark"] .analysis-loader-accent { color: #a5b4fc; }
+html[data-theme="dark"] .analysis-loader-muted { color: #cbd5e1; }
+html[data-theme="dark"] .analysis-loader-cancel { border-color: #475569; color: #e2e8f0; }
+html[data-theme="dark"] .analysis-loader-cancel:hover { background: #334155; }
+
+/* Shared controls for actions, navigation and calendar dates. */
+.ui-button {
+  --button-bg: #fff;
+  --button-fg: #334155;
+  --button-border: #cbd5e1;
+  --button-hover: #eef2ff;
+  --button-hover-fg: #3730a3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.5rem;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--button-border);
+  border-radius: 0.7rem;
+  background: var(--button-bg);
+  color: var(--button-fg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, box-shadow 150ms ease, transform 150ms ease;
+}
+.ui-button:hover:not(:disabled) { background: var(--button-hover); color: var(--button-hover-fg); }
+.ui-button:active:not(:disabled) { transform: translateY(1px); }
+.ui-button:focus-visible { outline: 2px solid #6366f1; outline-offset: 3px; }
+.ui-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.ui-button--primary {
+  --button-bg: #4338ca;
+  --button-fg: #fff;
+  --button-border: #4338ca;
+  --button-hover: #3730a3;
+  --button-hover-fg: #fff;
+  box-shadow: 0 2px 5px #4338ca30;
+}
+.ui-button--icon { width: 2.5rem; height: 2.5rem; padding: 0; flex-shrink: 0; }
+.ui-button--icon svg { width: 1.15rem; height: 1.15rem; }
+.ui-button--text, .ui-button--nav {
+  --button-bg: transparent;
+  --button-border: transparent;
+  --button-fg: #4338ca;
+  min-height: 2rem;
+  padding: 0.35rem 0.6rem;
+}
+.ui-button--nav { --button-fg: #475569; min-height: 2.5rem; }
+.ui-button--calendar { position: relative; width: 100%; min-height: 2.5rem; padding: 0.25rem 0.25rem 0.5rem; --button-bg: #f8fafc; }
+.ui-button--calendar > span { position: absolute; bottom: 0.2rem; left: 50%; transform: translateX(-50%); }
+.ui-button--calendar[aria-pressed="true"] {
+  --button-bg: #4338ca;
+  --button-fg: #fff;
+  --button-border: #4338ca;
+  --button-hover: #3730a3;
+  --button-hover-fg: #fff;
+}
+html[data-theme="dark"] .ui-button {
+  --button-bg: #273449;
+  --button-fg: #e2e8f0;
+  --button-border: #475569;
+  --button-hover: #334155;
+  --button-hover-fg: #e0e7ff;
+}
+html[data-theme="dark"] .ui-button--primary {
+  --button-bg: #4f46e5;
+  --button-fg: #fff;
+  --button-border: #6366f1;
+  --button-hover: #4338ca;
+  --button-hover-fg: #fff;
+}
+html[data-theme="dark"] :is(.ui-button--text, .ui-button--nav) {
+  --button-bg: transparent;
+  --button-border: transparent;
+  --button-fg: #c7d2fe;
+}
+html[data-theme="dark"] .ui-button--calendar[aria-pressed="true"] {
+  --button-bg: #4f46e5;
+  --button-fg: #fff;
+  --button-border: #6366f1;
+  --button-hover: #4338ca;
+  --button-hover-fg: #fff;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-button { transition: none; }
+  .ui-button:active:not(:disabled) { transform: none; }
+}

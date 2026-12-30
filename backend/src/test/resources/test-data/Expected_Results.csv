@@ -1,0 +1,6 @@
+fixture,count,kind,date,flagged
+exam-form.txt,1,deadline,2027-01-10,0
+placement.txt,1,deadline,2027-01-15,0
+assignment.txt,1,deadline,2027-01-12,0
+practical.txt,1,exam,2027-01-14,0
+ambiguous.txt,2,deadline,,2

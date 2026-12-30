@@ -3,6 +3,7 @@ package com.noticelens.extraction;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.util.List;
+import com.noticelens.config.PdfProcessingProperties;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -57,12 +58,61 @@ class PdfExtractionTest {
   }
 
   @Test
-  void rejectsMoreThanFiftyPages() throws IOException {
+  void accepts150PagesInBatchesAndRejects151() throws IOException {
+    var result = extractor.extract(createPagedPdf(150));
+    assertEquals(150, result.pages().size());
+    assertEquals(150, result.pages().get(149).number());
+    assertEquals(List.of("Page 150"), result.pages().get(149).lines());
+    var error = assertThrows(PdfTextExtractor.LimitExceeded.class, () -> extractor.extract(createPagedPdf(151)));
+    assertEquals("PDF exceeds 150 pages.", error.getMessage());
+  }
+
+  @Test
+  void configurableBatchSizeAndTextLimitsPreservePageNumbers() throws IOException {
+    byte[] pdf = createPagedPdf(7);
+    var smallBatches = new PdfTextExtractor(new PdfProcessingProperties(7, 2, 1000));
+    var oneBatch = new PdfTextExtractor(new PdfProcessingProperties(7, 20, 1000));
+    assertEquals(oneBatch.extract(pdf), smallBatches.extract(pdf));
+    assertThrows(PdfTextExtractor.LimitExceeded.class,
+        () -> new PdfTextExtractor(new PdfProcessingProperties(6, 2, 1000)).extract(pdf));
+    assertThrows(PdfTextExtractor.LimitExceeded.class,
+        () -> new PdfTextExtractor(new PdfProcessingProperties(7, 2, 10)).extract(pdf));
+    assertThrows(IllegalArgumentException.class, () -> new PdfProcessingProperties(150, 0, 1000));
+  }
+
+  @Test
+  void structuredExtractionRetainsEventsAcrossAll150Pages() throws IOException {
+    var document = extractor.extract(createPagedPdf(150, true));
+    var events = new StructuredNoticeEventExtractor().extract(document).events();
+    assertEquals(150, events.size());
+    assertEquals("150", events.get(149).get("sourcePage"));
+    assertEquals("2027-03-01", events.get(149).get("date"));
+  }
+
+  private static byte[] createPagedPdf(int pages) throws IOException {
+    return createPagedPdf(pages, false);
+  }
+
+  private static byte[] createPagedPdf(int pages, boolean structured) throws IOException {
     try (var document = new PDDocument(); var output = new ByteArrayOutputStream()) {
-      for (int i = 0; i < 51; i++) document.addPage(new PDPage());
+      var font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+      for (int i = 1; i <= pages; i++) {
+        var page = new PDPage();
+        document.addPage(page);
+        try (var content = new PDPageContentStream(document, page)) {
+          content.beginText();
+          content.setFont(font, 12);
+          content.newLineAtOffset(50, 740);
+          if (structured) {
+            content.showText("CSIT Sem 5 | BCS" + (500 + i) + " Database Systems");
+            content.newLineAtOffset(0, -18);
+            content.showText("Exam date: 2027-03-01");
+          } else content.showText("Page " + i);
+          content.endText();
+        }
+      }
       document.save(output);
-      byte[] pdf = output.toByteArray();
-      assertThrows(IOException.class, () -> extractor.extractText(pdf));
+      return output.toByteArray();
     }
   }
 

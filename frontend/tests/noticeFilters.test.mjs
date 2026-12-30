@@ -4,7 +4,7 @@ import { createServer } from 'vite'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
+const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
 after(() => server.close())
 const { filterNotices, NoticeFilters } = await server.ssrLoadModule('/src/components/NoticeFilters.tsx')
 const empty = { query: '', branch: '', semester: '', category: '', from: '', to: '' }
@@ -37,4 +37,10 @@ test('combines subject and academic filters on the same event', () => {
   assert.equal(filterNotices(multi, { ...empty, branch: 'CSIT', semester: '5', category: 'Exam', subject: 'Database Systems' }).length, 1)
   assert.equal(filterNotices(multi, { ...empty, branch: 'CSIT', category: 'Exam form' }).length, 0)
   assert.equal(filterNotices(multi, { ...empty, branch: 'ECE', from: '2027-02-10', to: '2027-02-10' }).length, 0)
+})
+
+test('does not borrow another audience from notice metadata for a structured event', () => {
+  const notice = { id:'4', title:'Mixed', source:'Office', text:'', details:[{label:'Branch',value:'CSIT'}],
+    unresolvedDates:[], events:[{eventKey:'series|exam|unknown',date:'2027-02-10',kind:'exam',subject:'DBMS'}] }
+  assert.equal(filterNotices([notice], {...empty,branch:'CSIT'}).length,0)
 })

@@ -1,0 +1,6 @@
+Notice ID: PRACT-1
+Branch: CSE
+Semester: 5
+Subject: Database Systems
+Subject code: BCS501
+Exam date: 2027-01-14 | Venue: Lab 2

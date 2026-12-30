@@ -3,6 +3,7 @@ import { Bell, CalendarDays, ChevronLeft, ChevronRight, Download } from 'lucide-
 import type { DashboardNotice } from '../types/dashboard'
 import { formatNoticeDate, localDateString } from '../utils/dashboardDates'
 import { buildCampusAlerts, calendarMonth, downloadCalendar, type DateRevision } from '../utils/academicCalendar'
+import { buttonStyles } from './ui/buttonStyles'
 
 const storageKey = 'noticelens.dismissed-alerts.v1'
 
@@ -74,7 +75,7 @@ export function AlertsCalendar({ notices, revisions, titles, revisionError }: {
         </div>
         <p className="text-sm text-slate-600">In-app reminders for the next seven days and changes to reviewed dates.</p>
         {revisionError && <p role="alert" className="text-sm text-amber-800">Revision alerts could not be loaded.</p>}
-        <button type="button" className="text-sm font-medium text-indigo-700 underline" onClick={() => setShowDismissed(!showDismissed)}>
+        <button type="button" className={buttonStyles('text')} onClick={() => setShowDismissed(!showDismissed)}>
           {showDismissed ? 'Show active alerts' : 'Show dismissed alerts'}
         </button>
         {visibleAlerts.length === 0 && <p className="text-sm text-slate-600">{showDismissed ? 'No dismissed alerts.' : 'No active alerts.'}</p>}
@@ -86,14 +87,14 @@ export function AlertsCalendar({ notices, revisions, titles, revisionError }: {
               </span>
               <h3 className="mt-2 font-semibold">{alert.title}{alert.sample && ' (sample)'}</h3>
               <p className="break-words text-sm text-slate-600">{alert.message}</p>
-              <button type="button" className="mt-2 text-sm text-indigo-700 underline" onClick={() =>
+              <button type="button" className={buttonStyles('text', 'mt-2')} onClick={() =>
                 updateDismissed(showDismissed ? dismissed.filter(id => id !== alert.id) : [...dismissed, alert.id])}>
                 {showDismissed ? 'Restore alert' : 'Dismiss alert'}
               </button>
             </li>
           ))}
         </ul>
-        {visibleAlerts.length > 12 && <button type="button" className="text-sm text-indigo-700 underline" onClick={() => setShowAllAlerts(!showAllAlerts)}>{showAllAlerts ? 'Show fewer alerts' : 'Show all alerts'}</button>}
+        {visibleAlerts.length > 12 && <button type="button" className={buttonStyles('text')} onClick={() => setShowAllAlerts(!showAllAlerts)}>{showAllAlerts ? 'Show fewer alerts' : 'Show all alerts'}</button>}
       </section>
       <section id="academic-calendar" className="workspace-panel space-y-4" aria-labelledby="calendar-title">
         <div className="flex items-center gap-2">
@@ -101,10 +102,10 @@ export function AlertsCalendar({ notices, revisions, titles, revisionError }: {
           <h2 id="calendar-title" className="text-xl font-semibold">Academic calendar</h2>
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <button type="button" aria-label="Previous month" onClick={() => moveMonth(-1)} className="rounded-lg border p-2"><ChevronLeft size={18} /></button>
+          <button type="button" aria-label="Previous month" onClick={() => moveMonth(-1)} className={buttonStyles('icon')}><ChevronLeft size={18} /></button>
           <h3 className="font-semibold" aria-live="polite">{monthLabel}</h3>
-          <button type="button" aria-label="Next month" onClick={() => moveMonth(1)} className="rounded-lg border p-2"><ChevronRight size={18} /></button>
-          <button type="button" onClick={goToday} className="rounded-lg border px-3 py-2 text-sm">Today</button>
+          <button type="button" aria-label="Next month" onClick={() => moveMonth(1)} className={buttonStyles('icon')}><ChevronRight size={18} /></button>
+          <button type="button" onClick={goToday} className={buttonStyles('secondary')}>Today</button>
         </div>
         <div className="grid grid-cols-7 gap-1" aria-label="Calendar days">
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <span key={day} className="text-center text-xs font-semibold text-slate-500">{day}</span>)}
@@ -115,7 +116,7 @@ export function AlertsCalendar({ notices, revisions, titles, revisionError }: {
               <button key={date} type="button" aria-label={`${formatNoticeDate(date)}, ${count} events`}
                 aria-pressed={selected === date} aria-current={date === todayKey ? 'date' : undefined}
                 onClick={() => setSelected(date)}
-                className={`min-h-10 rounded-lg border text-sm ${selected === date ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-200 bg-slate-50 text-slate-800'}`}>
+                className={buttonStyles('calendar')}>
                 {Number(date.slice(-2))}{count > 0 && <span aria-hidden="true" className="mx-auto block size-1.5 rounded-full bg-current" />}
               </button>
             )
@@ -127,13 +128,13 @@ export function AlertsCalendar({ notices, revisions, titles, revisionError }: {
           {selectedNotices.map(notice => (
             <div key={notice.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3">
               <span className="text-sm">{notice.title} · {notice.kind}{notice.sample && ' (sample)'}</span>
-              {!notice.sample && <button type="button" className="text-sm text-indigo-700 underline"
+              {!notice.sample && <button type="button" className={buttonStyles('text')}
                 onClick={() => downloadCalendar([notice], 'noticelens-event.ics')}>Export event</button>}
             </div>
           ))}
         </div>
         <button type="button" disabled={!exportable.length} onClick={() => downloadCalendar(exportable, 'noticelens-month.ics')}
-          className="inline-flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium text-indigo-700 disabled:opacity-50">
+          className={buttonStyles('secondary')}>
           <Download aria-hidden="true" size={16} /> Export month (.ics)
         </button>
       </section>

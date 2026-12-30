@@ -22,9 +22,32 @@ public class NoticeRevisionStore {
   }
 
   public void appendIfChanged(UUID id, String payload) {
-    Boolean unchanged = jdbc.queryForObject("SELECT EXISTS (SELECT 1 FROM notice_revision WHERE notice_id = ? AND revision_number = (SELECT MAX(revision_number) FROM notice_revision WHERE notice_id = ?) AND payload = CAST(? AS jsonb))", Boolean.class, id, id, payload);
-    if (Boolean.TRUE.equals(unchanged)) return;
+    var previous = jdbc.queryForList("SELECT payload::text FROM notice_revision WHERE notice_id = ? ORDER BY revision_number DESC LIMIT 1", String.class, id);
+    if (!previous.isEmpty()) {
+      try {
+        Notice before = mapper.readValue(previous.get(0), Notice.class);
+        Notice after = mapper.readValue(payload, Notice.class);
+        if (normalizedEvents(before.events()).equals(normalizedEvents(after.events()))
+            && before.unresolvedDates().stream().sorted().toList().equals(after.unresolvedDates().stream().sorted().toList())) return;
+      } catch (Exception ex) { throw new IllegalStateException("Cannot compare revision", ex); }
+    }
     jdbc.update("INSERT INTO notice_revision (notice_id, revision_number, payload) SELECT ?, COALESCE(MAX(revision_number), 0) + 1, CAST(? AS jsonb) FROM notice_revision WHERE notice_id = ?", id, payload, id);
+  }
+
+  // Order and source formatting do not constitute an event revision.
+  private List<String> normalizedEvents(List<Map<String,String>> events) throws Exception {
+    var result = new ArrayList<String>();
+    for (var event : events) {
+      var fields = new java.util.TreeMap<String,String>();
+      for (String key : List.of("eventKey", "subject", "paperCode", "branch", "semester", "kind",
+          "category", "action", "date", "startTime", "endTime", "reportingTime", "examType", "venue", "reviewIssue")) {
+        fields.put(key, event.getOrDefault(key, "").strip().replaceAll("\u0020+", " "));
+      }
+      if (fields.get("eventKey").startsWith("review|")) fields.put("eventKey", "");
+      result.add(mapper.writeValueAsString(fields));
+    }
+    result.sort(String::compareTo);
+    return result;
   }
 
   public List<Revision> list(UUID id) throws Exception {

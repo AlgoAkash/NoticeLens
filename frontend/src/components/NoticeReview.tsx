@@ -1,87 +1,103 @@
+import { buttonStyles } from './ui/buttonStyles'
 import { useRef, useState } from 'react'
 import { saveReviewedNotice, type NoticeEvent } from './ReviewedNotices'
-type Detail = { label: string; value: string }
-type DateItem = { date: string; deadline: boolean }
-type Props = { text: string; source: string; dates: DateItem[]; academicEvents?: NoticeEvent[]; academicDetails: Detail[]; noticeId?: string; onSaved?: () => void }
 
-export function NoticeReview({ text, source, dates, academicEvents = [], academicDetails, noticeId, onSaved }: Props) {
+type Detail = { label: string; value: string }
+type Props = { text: string; source: string; academicEvents: NoticeEvent[]; academicDetails: Detail[];
+  series?: string; issues: string[]; noticeId?: string; onSaved?: () => void; onSavingChange?: (saving: boolean) => void; onReset?: () => void }
+
+const fields: { key: keyof NoticeEvent; label: string; type?: string }[] = [
+  { key: 'subject', label: 'Subject' }, { key: 'paperCode', label: 'Paper code' },
+  { key: 'branch', label: 'Branch' }, { key: 'semester', label: 'Semester' },
+  { key: 'date', label: 'Date', type: 'date' }, { key: 'examType', label: 'Exam type' },
+  { key: 'startTime', label: 'Start time', type: 'time' }, { key: 'endTime', label: 'End time', type: 'time' },
+  { key: 'reportingTime', label: 'Reporting time', type: 'time' }, { key: 'venue', label: 'Venue' },
+  { key: 'category', label: 'Category' },
+]
+
+export function NoticeReview({ text, source, academicEvents, academicDetails, series = '', issues, noticeId, onSaved, onSavingChange, onReset }: Props) {
   const id = useRef(noticeId ?? crypto.randomUUID())
-  const ambiguous = Array.from(new Set(text.match(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g) ?? []))
-  const [details, setDetails] = useState(() => [...academicDetails, ...['Branch', 'Semester', 'Category'].filter(label => !academicDetails.some(d => d.label.toLowerCase() === label.toLowerCase() || (label === 'Branch' && d.label.toLowerCase() === 'department'))).map(label => ({ label, value: '' }))])
-  const [events, setEvents] = useState<NoticeEvent[]>(() => [
-    ...academicEvents,
-    ...dates.filter(d => !academicEvents.some(e => e.date === d.date)).map(d => ({ date: d.date, kind: d.deadline ? 'deadline' : 'date' })),
-  ].sort((a, b) => a.date.localeCompare(b.date)))
+  const [scope, setScope] = useState(series)
+  const [details, setDetails] = useState(academicDetails)
+  const [events, setEvents] = useState<NoticeEvent[]>(academicEvents)
+  const [unresolved, setUnresolved] = useState(issues)
   const [limit, setLimit] = useState(20)
-  const [resolved, setResolved] = useState<Record<string, string>>({})
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
   const update = (index: number, field: keyof NoticeEvent, value: string) => {
     setMessage('')
     setEvents(old => old.map((event, i) => i === index ? { ...event, [field]: value } : event))
   }
-
   async function save() {
     setSaving(true)
+    onSavingChange?.(true)
     setMessage('')
     try {
-      const savedEvents = [...events]
-      for (const raw of ambiguous) {
-        if (resolved[raw]) savedEvents.push({ date: resolved[raw], kind: 'date' })
-      }
       const title = details.find(d => d.label.toLowerCase() === 'course')?.value || 'Campus notice'
-      await saveReviewedNotice({ id: id.current, title, source, text, details, events: savedEvents, unresolvedDates: ambiguous.filter(raw => !resolved[raw]) })
+      await saveReviewedNotice({ id: id.current, title, source, text, details, events, series: scope,
+        unresolvedDates: [...unresolved, ...events.filter(e => e.reviewIssue).map(e => e.reviewIssue + ' · ' + (e.subject || 'Event'))] })
       setMessage('Review saved to the notices list.')
       onSaved?.()
-    } catch {
-      setMessage('Could not save the review. Please try again.')
-    } finally {
-      setSaving(false)
-    }
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not save the review.')
+    } finally { setSaving(false); onSavingChange?.(false) }
   }
   return (
     <section id={noticeId ? 'revision-review-' + noticeId : 'notice-review'} aria-label="Notice review" className="mt-4 space-y-3 rounded-lg border border-slate-300 p-4 text-sm">
       <h3 className="text-lg font-semibold">Notice review</h3>
-      <p>Correct extracted details and subject dates before saving.</p>
-      <button type="button" disabled={saving || events.some(d => !d.date)} className="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50" onClick={save}>
+      <p>Correct each event and confirm flagged records before they appear on the dashboard.</p>
+      <button type="button" disabled={saving} className={buttonStyles('primary')} onClick={save}>
         {saving ? 'Saving...' : 'Save reviewed notice'}
       </button>
+      {onReset && <button type="button" disabled={saving} className={buttonStyles('secondary', 'ml-2')} onClick={onReset}>
+        Reset analysis workspace
+      </button>}
       {message && <p role="status">{message} <a className="text-indigo-700 underline" href="#saved-notices">View saved notices</a></p>}
       <h4 className="font-semibold">Academic details</h4>
+      <label className="block">Notice series or session<input className="block w-full rounded border p-2" value={scope} onChange={e => setScope(e.target.value)} /></label>
       {details.map((item, index) => (
         <label key={index} className="block">{item.label}
           <input className="block w-full rounded border p-2" value={item.value}
-            onChange={event => { setMessage(''); setDetails(details.map((d, i) => i === index ? { ...d, value: event.target.value } : d)) }} />
+            onChange={e => setDetails(old => old.map((d, i) => i === index ? { ...d, value: e.target.value } : d))} />
         </label>
       ))}
+      {unresolved.map((issue, index) => <p key={index} className="text-amber-800">Flagged · {issue}{' '}
+        <button type="button" className={buttonStyles('text')} onClick={() => setUnresolved(old => old.filter((_, i) => i !== index))}>Mark checked</button></p>)}
       <h4 className="font-semibold">Subjects, dates and deadlines ({events.length})</h4>
-      {events.length === 0 && <p>No dates detected.</p>}
+      <p className="text-slate-600">Expand a record to correct its details before saving.</p>
+      {events.length === 0 && <p>No structured events detected. Add a reviewed event if needed.</p>}
       {events.slice(0, limit).map((item, index) => (
-        <fieldset key={index} className="grid gap-2 rounded border p-3 sm:grid-cols-2">
-          <legend className="px-1">Date {index + 1}</legend>
-          <label>Subject<input className="block w-full rounded border p-2" value={item.subject ?? ''} onChange={e => update(index, 'subject', e.target.value)} /></label>
-          <label>Date<input className="block w-full rounded border p-2" type="date" value={item.date} onChange={e => update(index, 'date', e.target.value)} /></label>
-          <label>Date type<select className="block w-full rounded border p-2" value={item.kind} onChange={e => update(index, 'kind', e.target.value)}>
+        <details key={item.eventKey || 'new-' + index} open={index === 0}
+          className="review-record rounded-xl border border-slate-300">
+          <summary className="cursor-pointer p-3">
+            <span className="font-semibold">{item.subject || 'Event'}</span>
+            <span className="ml-2 text-xs text-slate-600">{' · '}{[item.paperCode, item.branch, item.semester && 'Sem ' + item.semester, item.date || 'Date needs review', item.startTime && item.startTime + (item.endTime ? '–' + item.endTime : '')].filter(Boolean).join(' · ')}</span>
+            {item.reviewIssue && <span className="ml-2 rounded-full bg-amber-100 px-2 py-1 text-xs text-amber-900">Needs review</span>}
+          </summary>
+        <fieldset className="grid gap-3 border-t border-slate-300 p-3 sm:grid-cols-2">
+          <legend className="sr-only">Edit {item.subject || 'event'} {index + 1}</legend>
+          {fields.map(({ key, label, type }) => <label key={key}>{label}
+            <input className="block w-full rounded border p-2" type={type ?? 'text'} value={item[key] ?? ''}
+              onChange={e => update(index, key, e.target.value)} />
+          </label>)}
+          <label>Event type<select className="block w-full rounded border p-2" value={item.kind} onChange={e => update(index, 'kind', e.target.value)}>
             <option value="date">General date</option><option value="deadline">Deadline</option><option value="exam">Exam</option>
           </select></label>
-          <label>Category<input className="block w-full rounded border p-2" placeholder="e.g. Exam form" value={item.category ?? ''} onChange={e => update(index, 'category', e.target.value)} /></label>
-          <label>Branch<input className="block w-full rounded border p-2" value={item.branch ?? ''} onChange={e => update(index, 'branch', e.target.value)} /></label>
-          <label>Semester<input className="block w-full rounded border p-2" value={item.semester ?? ''} onChange={e => update(index, 'semester', e.target.value)} /></label>
-          {item.paperCode && <span>Paper code · {item.paperCode}</span>}
+          {item.kind === 'exam' && <label><input type="checkbox" checked={item.identityConfirmed === 'true'}
+            onChange={e => update(index, 'identityConfirmed', e.target.checked ? 'true' : '')} /> Confirm identity change if replacing an existing exam</label>}
+          {item.sourcePage && <p>Source page {item.sourcePage}</p>}
+          {item.evidence && <details><summary>Source evidence</summary><pre className="whitespace-pre-wrap">{item.evidence}</pre></details>}
+          {item.reviewIssue && <p className="text-amber-800">{item.reviewIssue}{' '}
+            <button type="button" className={buttonStyles('text')} disabled={!item.date || !item.subject} onClick={() => update(index, 'reviewIssue', '')}>Confirm correction</button></p>}
         </fieldset>
+        </details>
       ))}
-      {limit < events.length && <button type="button" className="text-indigo-700 underline" onClick={() => setLimit(n => n + 20)}>Show more dates</button>}
-      {ambiguous.map(raw => (
-        <label key={raw} className="block">Ambiguous date: {raw}. Enter the intended date or leave it flagged.
-          <input type="date" className="block rounded border p-2" value={resolved[raw] ?? ''}
-            onChange={event => { setMessage(''); setResolved({ ...resolved, [raw]: event.target.value }) }} />
-        </label>
-      ))}
-      <button type="button" disabled={saving || events.some(d => !d.date)}
-        className="rounded bg-slate-900 px-3 py-2 text-white disabled:opacity-50" onClick={save}>
-        {saving ? 'Saving...' : 'Save reviewed notice'}
-      </button>
-      {message && <p role="status">{message}</p>}
+      {limit < events.length && <button type="button" className={buttonStyles('text')} onClick={() => setLimit(n => n + 20)}>Show more dates</button>}
+      <button type="button" className={buttonStyles('text')} onClick={() => setEvents(old => [...old, { date: '', kind: 'deadline', reviewIssue: 'Manually added event' }])}>Add event</button>
+      <button type="button" disabled={saving} className={buttonStyles('primary')} onClick={save}>Save reviewed notice</button>
+      {onReset && <button type="button" disabled={saving} className={buttonStyles('secondary', 'ml-2')} onClick={onReset}>
+        Reset analysis workspace
+      </button>}
     </section>
   )
 }

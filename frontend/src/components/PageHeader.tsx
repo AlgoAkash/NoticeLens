@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Moon, ScanLine, Sun } from 'lucide-react'
+import { ScanLine } from 'lucide-react'
+import { AnimatedThemeToggler } from '@/components/ui/animated-theme-toggler'
+import { buttonStyles } from './ui/buttonStyles'
 import { applyTheme, preferredTheme, type Theme } from '../utils/theme'
 
 export function PageHeader() {
   const [theme, setTheme] = useState<Theme>(preferredTheme)
-  function toggleTheme() {
-    const next = theme === 'dark' ? 'light' : 'dark'
+  function changeTheme(next: Theme) {
     applyTheme(next, true)
     setTheme(next)
   }
@@ -18,16 +19,13 @@ export function PageHeader() {
             <span className="block text-xs font-medium text-slate-500">Campus workspace</span></span>
         </a>
         <nav aria-label="Main navigation" className="flex flex-wrap gap-1 text-sm font-semibold text-slate-600">
-          <a className="rounded-lg px-3 py-2 hover:bg-indigo-50 hover:text-indigo-700" href="#dashboard-title">Dashboard</a>
-          <a className="rounded-lg px-3 py-2 hover:bg-indigo-50 hover:text-indigo-700" href="#campus-alerts">Alerts</a>
-          <a className="rounded-lg px-3 py-2 hover:bg-indigo-50 hover:text-indigo-700" href="#academic-calendar">Calendar</a>
-          <a className="rounded-lg px-3 py-2 hover:bg-indigo-50 hover:text-indigo-700" href="#saved-notices">Notices</a>
-          <a className="rounded-lg px-3 py-2 hover:bg-indigo-50 hover:text-indigo-700" href="#notice-upload-title">Upload</a>
-          <button type="button" onClick={toggleTheme} aria-label="Dark mode" aria-pressed={theme === 'dark'}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2">
-            {theme === 'dark' ? <Sun aria-hidden="true" size={17} /> : <Moon aria-hidden="true" size={17} />}
-            {theme === 'dark' ? 'Light mode' : 'Dark mode'}
-          </button>
+          <a className={buttonStyles('nav')} href="#dashboard-title">Dashboard</a>
+          <a className={buttonStyles('nav')} href="#campus-alerts">Alerts</a>
+          <a className={buttonStyles('nav')} href="#academic-calendar">Calendar</a>
+          <a className={buttonStyles('nav')} href="#saved-notices">Notices</a>
+          <a className={buttonStyles('nav')} href="#notice-upload-title">Upload</a>
+          <AnimatedThemeToggler theme={theme} onThemeChange={changeTheme}
+            className={buttonStyles('icon')} />
         </nav>
       </div>
     </header>

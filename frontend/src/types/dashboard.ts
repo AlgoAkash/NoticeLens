@@ -5,6 +5,15 @@ export type DashboardNotice = {
   kind: 'deadline' | 'exam'
   source: string
   text: string
+  eventKey?: string
+  paperCode?: string
+  examType?: string
+  branch?: string
+  semester?: string
+  startTime?: string
+  endTime?: string
+  reportingTime?: string
+  venue?: string
   sample?: boolean
   updated?: boolean
 }
