@@ -1,0 +1,67 @@
+package com.noticelens;
+
+import com.noticelens.controller.ReviewedNoticeController.Notice;
+import com.noticelens.service.ExamConflictService;
+import org.junit.jupiter.api.Test;
+import java.util.*;
+import static org.junit.jupiter.api.Assertions.*;
+
+class ExamConflictServiceTest {
+    private final ExamConflictService service = new ExamConflictService();
+
+    private Map<String, String> exam(String code, String branch,
+            String semester, String date, String start, String end) {
+        return Map.of("kind", "exam", "paperCode", code,
+            "subject", code, "branch", branch, "semester", semester,
+            "examType", "REGULAR", "date", date,
+            "startTime", start, "endTime", end);
+    }
+
+    private Notice notice(List<Map<String, String>> events) {
+        return new Notice(UUID.randomUUID(), "Test exams", "Synthetic",
+            "Test schedule", List.of(), events, List.of(), "TEST");
+    }
+
+    @Test
+    void detectsOverlappingExamsAcrossNotices() {
+        var a = exam("A101", "CSIT", "5", "2027-01-10", "09:00", "12:00");
+        var b = exam("B102", "csit", "5", "2027-01-10", "11:00", "13:00");
+        var conflicts = service.detect(List.of(notice(List.of(a)), notice(List.of(b))));
+        assertEquals(1, conflicts.size());
+        assertEquals("A101", conflicts.getFirst().first().paperCode());
+        assertEquals("B102", conflicts.getFirst().second().paperCode());
+    }
+
+    @Test
+    void allowsAdjacentExams() {
+        var a = exam("A101", "CSIT", "5", "2027-01-10", "09:00", "12:00");
+        var b = exam("B102", "CSIT", "5", "2027-01-10", "12:00", "15:00");
+        assertTrue(service.detect(List.of(notice(List.of(a, b)))).isEmpty());
+    }
+
+    @Test
+    void ignoresDifferentAudienceOrDate() {
+        var a = exam("A101", "CSIT", "5", "2027-01-10", "09:00", "12:00");
+        var b = exam("B102", "CSE", "5", "2027-01-10", "09:00", "12:00");
+        var c = exam("C103", "CSIT", "6", "2027-01-10", "09:00", "12:00");
+        var d = exam("D104", "CSIT", "5", "2027-01-11", "09:00", "12:00");
+        assertTrue(service.detect(List.of(notice(List.of(a, b, c, d)))).isEmpty());
+    }
+
+    @Test
+    void skipsIncompleteAndFlaggedEvents() {
+        var a = exam("A101", "CSIT", "5", "2027-01-10", "09:00", "12:00");
+        var b = new HashMap<>(exam("B102", "CSIT", "5", "2027-01-10", "09:00", "12:00"));
+        b.put("reviewIssue", "Uncertain exam");
+        var c = exam("C103", "CSIT", "5", "2027-01-10", "", "12:00");
+        assertTrue(service.detect(List.of(notice(List.of(a, b, c)))).isEmpty());
+    }
+
+    @Test
+    void repeatedExamDoesNotDuplicateConflict() {
+        var a = exam("A101", "CSIT", "5", "2027-01-10", "09:00", "12:00");
+        var b = exam("B102", "CSIT", "5", "2027-01-10", "10:00", "12:00");
+        assertEquals(1, service.detect(List.of(notice(List.of(a, b)),
+            notice(List.of(a)))).size());
+    }
+}
