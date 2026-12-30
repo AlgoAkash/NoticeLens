@@ -223,7 +223,8 @@ Compose publishes PostgreSQL on the loopback address and the configured `POSTGRE
 
 ## Roadmap
 
-1. Add authenticated accounts and shared profiles.
+1. Add login, user-specific data ownership, and backend API authorization.
+   Keep shared profiles behind explicit access controls.
 2. Evaluate OCR accuracy on more scanned timetable layouts.
 3. Add notification delivery and production monitoring.
 4. Configure hosted deployment with backups and access controls.
