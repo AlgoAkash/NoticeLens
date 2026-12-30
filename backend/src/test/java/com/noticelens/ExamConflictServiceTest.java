@@ -73,4 +73,25 @@ class ExamConflictServiceTest {
         assertEquals(1, service.detect(List.of(notice(List.of(a, b)),
             notice(List.of(a)))).size());
     }
+
+    @Test
+    void detectsInstantSubmissionCutoffsDuringExams() {
+        var exam = exam("A101", "CSIT", "5", "2027-01-10", "09:00", "12:00");
+        var base = Map.of("kind", "deadline", "subject", "Lab submission",
+            "branch", "CSIT", "semester", "5", "date", "2027-01-10");
+        var during = new HashMap<>(base);
+        during.put("startTime", "10:30");
+        var start = new HashMap<>(base);
+        start.put("startTime", "09:00");
+        var end = new HashMap<>(base);
+        end.put("startTime", "12:00");
+        var other = new HashMap<>(during);
+        other.put("branch", "ECE");
+        var uncertain = new HashMap<>(during);
+        uncertain.put("reviewIssue", "Unconfirmed");
+        var conflicts = service.detectDeadlineConflicts(List.of(notice(List.of(exam)),
+            notice(List.of(during, start, end, other, base, uncertain))));
+        assertEquals(2, conflicts.size());
+        assertEquals(java.time.LocalTime.of(10, 30), conflicts.getFirst().deadline().cutoff());
+    }
 }

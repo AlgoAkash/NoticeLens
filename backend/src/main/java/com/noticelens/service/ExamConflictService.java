@@ -13,6 +13,8 @@ public class ExamConflictService {
                        LocalDate date, LocalTime start, LocalTime end) {}
 
     public record Conflict(Exam first, Exam second) {}
+    public record Deadline(UUID noticeId, String subject, LocalDate date, LocalTime cutoff) {}
+    public record DeadlineConflict(Exam exam, Deadline deadline) {}
 
     private String value(Map<String, String> event, String key) {
         return Objects.toString(event.get(key), "").trim();
@@ -85,5 +87,51 @@ public class ExamConflictService {
             }
         }
         return List.copyOf(conflicts);
+    }
+
+    private boolean sharedScope(String a, String b) {
+        if (a.isBlank() || b.isBlank()) return true;
+        var left = new HashSet<String>();
+        var right = new HashSet<String>();
+        for (String part : a.toUpperCase(Locale.ROOT).split("[,|]")) left.add(part.strip());
+        for (String part : b.toUpperCase(Locale.ROOT).split("[,|]")) right.add(part.strip());
+        return left.contains("ALL") || right.contains("ALL") || !Collections.disjoint(left, right);
+    }
+
+    /** A cutoff is an instant in the half-open exam interval [start, end). */
+    public List<DeadlineConflict> detectDeadlineConflicts(List<Notice> notices) {
+        var exams = new ArrayList<Exam>();
+        for (Notice notice : notices) for (var event : notice.events()) {
+            if ("exam".equalsIgnoreCase(value(event, "kind")))
+                parse(notice.id(), event).ifPresent(exams::add);
+        }
+        var result = new ArrayList<DeadlineConflict>();
+        var seen = new HashSet<List<Object>>();
+        for (Notice notice : notices) for (var event : notice.events()) {
+            if (!"deadline".equalsIgnoreCase(value(event, "kind"))
+                    || !value(event, "reviewIssue").isEmpty()) continue;
+            try {
+                var date = LocalDate.parse(value(event, "date"));
+                String time = value(event, "endTime");
+                if (time.isEmpty()) time = value(event, "startTime");
+                var cutoff = LocalTime.parse(time);
+                String subject = value(event, "subject");
+                if (subject.isEmpty()) continue;
+                for (Exam exam : exams) {
+                    if (!exam.date().equals(date) || cutoff.isBefore(exam.start())
+                            || !cutoff.isBefore(exam.end())
+                            || !sharedScope(exam.branch(), value(event, "branch"))
+                            || !sharedScope(exam.semester(), value(event, "semester"))) continue;
+                    var key = List.<Object>of(exam.branch(), exam.semester(), exam.paperCode(),
+                            exam.examType(), date, exam.start(), exam.end(), notice.id(),
+                            value(event, "eventKey").isEmpty() ? subject : value(event, "eventKey"), cutoff);
+                    if (seen.add(key)) result.add(new DeadlineConflict(exam,
+                            new Deadline(notice.id(), subject, date, cutoff)));
+                }
+            } catch (java.time.DateTimeException ignored) {
+                // A date without a confirmed time cannot be placed inside an exam.
+            }
+        }
+        return List.copyOf(result);
     }
 }
