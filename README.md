@@ -61,6 +61,26 @@ relevant row and can preview the original page. Older saved notices can attach
 an original PDF when its extracted text matches the saved text. OCR uploads
 require explicit review confirmation before saving.
 
+## Hosted backend on Render and Neon
+
+Deploy the `backend` directory as a Render Docker web service using its `Dockerfile`.
+Use a separate Neon PostgreSQL database for hosted data. Configure the following
+environment variables in Render's Environment settings, never in Git.
+
+| Variable | Value |
+| --- | --- |
+| `DB_HOST` | Neon database hostname |
+| `POSTGRES_PORT` | `5432` |
+| `POSTGRES_DB` | Neon database name |
+| `POSTGRES_USER` | Neon database role |
+| `POSTGRES_PASSWORD` | Neon database password |
+| `DB_SSLMODE` | `require` |
+
+Render supplies `PORT` automatically. Flyway applies migrations on startup.
+The API currently has no authentication. Use only disposable demo data for a
+public deployment until access controls are implemented. Configure the frontend
+host to proxy `/api` to the deployed backend before using the hosted UI.
+
 ## Local deployment
 
 Create a private `.env` from `.env.example` and replace the placeholder password.
