@@ -3,6 +3,7 @@ package com.noticelens.entity;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.UUID;
 
 @Entity
 @Table(name = "notices")
@@ -14,18 +15,27 @@ public class Notice {
     @Column(name = "notice_ref", nullable = false, unique = true, length = 150)
     private String noticeRef;
 
-    @Column(nullable = false)
+    @Column(nullable = false, length = 300)
     private String title;
 
-    @Column(name = "source_filename", nullable = false, columnDefinition = "text")
+    @Column(name = "source_filename", columnDefinition = "text")
     private String sourceFilename;
 
     @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.CHAR)
-    @Column(name = "source_sha256", nullable = false, unique = true, columnDefinition = "char(64)")
+    @Column(name = "source_sha256", unique = true, columnDefinition = "char(64)")
     private String sourceSha256;
 
-    @Column(name = "published_on", nullable = false)
+    @Column(name = "published_on")
     private LocalDate publishedOn;
+
+    @Column(name = "source_reference", columnDefinition = "text")
+    private String sourceReference;
+
+    @Column(name = "reviewed_notice_id")
+    private UUID reviewedNoticeId;
+
+    @Column(name = "reviewed_revision_number")
+    private Integer reviewedRevisionNumber;
 
     @Column(name = "extracted_text", nullable = false, columnDefinition = "text")
     private String extractedText;
@@ -51,6 +61,9 @@ public class Notice {
     public String getSourceFilename() { return sourceFilename; }
     public String getSourceSha256() { return sourceSha256; }
     public LocalDate getPublishedOn() { return publishedOn; }
+    public String getSourceReference() { return sourceReference; }
+    public UUID getReviewedNoticeId() { return reviewedNoticeId; }
+    public Integer getReviewedRevisionNumber() { return reviewedRevisionNumber; }
     public String getExtractedText() { return extractedText; }
     public Instant getCreatedAt() { return createdAt; }
 }
