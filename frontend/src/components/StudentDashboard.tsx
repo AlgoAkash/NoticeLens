@@ -16,7 +16,7 @@ function NoticeCard({ notice, onSource, completed = false, onToggle }: {
     <article className={'notice-card flex flex-col rounded-xl border border-slate-200 bg-white p-5 shadow-sm' + (completed ? ' opacity-75' : '')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="inline-flex items-center gap-2 text-sm font-medium text-slate-600">
-          <Icon aria-hidden="true" size={17} />{notice.kind === 'exam' ? 'Exam' : 'Deadline'}
+          <Icon aria-hidden="true" size={17} />{notice.category || (notice.kind === 'exam' ? 'Exam' : notice.kind === 'deadline' ? 'Deadline' : 'General date')}
         </span>
         <div className="flex items-center gap-2">
           <span className={'rounded-full px-2.5 py-1 text-xs font-semibold ' + (completed ? 'bg-emerald-100 text-emerald-800' : urgency.style)}>{completed ? 'Completed' : urgency.label}</span>
@@ -39,7 +39,8 @@ function NoticeCard({ notice, onSource, completed = false, onToggle }: {
       </p>
       {(notice.branch || notice.semester) && <p className="mt-2 text-sm text-slate-600">{[notice.branch && 'Branch ' + notice.branch, notice.semester && 'Semester ' + notice.semester].filter(Boolean).join(' · ')}</p>}
       {notice.eligibility && <p className="mt-1 text-sm text-slate-600">Eligibility · {notice.eligibility}</p>}
-      {notice.startTime && <p className="text-sm">Shift · {notice.startTime}{notice.endTime && '–' + notice.endTime}</p>}
+      {notice.startDate ? <p className="text-sm">Window · {formatNoticeDate(notice.startDate)}{notice.startTime && ' ' + notice.startTime} – {formatNoticeDate(notice.date)}{notice.endTime && ' ' + notice.endTime}</p>
+        : notice.startTime && <p className="text-sm">Shift · {notice.startTime}{notice.endTime && '–' + notice.endTime}</p>}
       {notice.reportingTime && <p className="text-sm">Reporting · {notice.reportingTime}</p>}
       {notice.venue && <p className="text-sm">Venue · {notice.venue}</p>}
       {notice.updated && <span className="mt-2 self-start rounded-full bg-sky-100 px-2 py-1 text-xs text-sky-900">Deadline updated</span>}

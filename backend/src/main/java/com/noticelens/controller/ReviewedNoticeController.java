@@ -21,6 +21,7 @@ import com.noticelens.extraction.StructuredNoticeEventExtractor;
 import com.noticelens.config.PdfProcessingProperties;
 import com.noticelens.extraction.PdfTextExtractor;
 import com.noticelens.service.SourcePdfStore;
+import com.noticelens.service.NormalizedNoticeProjectionService;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
@@ -32,14 +33,16 @@ public class ReviewedNoticeController {
   private final PdfProcessingProperties pdfLimits;
   private final PdfTextExtractor pdfExtractor;
   private final SourcePdfStore sourcePdfs;
+  private final NormalizedNoticeProjectionService projection;
 
   public ReviewedNoticeController(JdbcTemplate jdbc, ObjectMapper mapper, PdfProcessingProperties pdfLimits,
-      PdfTextExtractor pdfExtractor, SourcePdfStore sourcePdfs) {
+      PdfTextExtractor pdfExtractor, SourcePdfStore sourcePdfs, NormalizedNoticeProjectionService projection) {
     this.jdbc = jdbc;
     this.mapper = mapper;
     this.pdfLimits = pdfLimits;
     this.pdfExtractor = pdfExtractor;
     this.sourcePdfs = sourcePdfs;
+    this.projection = projection;
     this.revisions = new NoticeRevisionStore(jdbc, mapper);
   }
 
@@ -105,7 +108,7 @@ public class ReviewedNoticeController {
     return e.getOrDefault(field, "").strip();
   }
 
-  @Transactional
+  @Transactional(rollbackFor = Exception.class)
   @PostMapping
   public Notice save(@RequestBody Notice notice) throws Exception {
     if (notice.id() == null || notice.title() == null || notice.title().isBlank() || notice.title().length() > 300
@@ -117,6 +120,12 @@ public class ReviewedNoticeController {
     if (notice.sourcePdfId() != null && (!notice.sourcePdfId().matches("[a-f0-9]{64}") ||
         jdbc.queryForObject("SELECT count(*) FROM notice_source_pdf WHERE sha256 = ?", Integer.class, notice.sourcePdfId()) == 0))
       invalid("Source PDF is unavailable. Upload it again.");
+    if (notice.sourcePdfId() != null) {
+      jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtext(?))::text", String.class, notice.sourcePdfId());
+      var duplicate = jdbc.queryForList("SELECT payload::text FROM reviewed_notice WHERE payload->>'sourcePdfId' = ? AND id <> ? ORDER BY created_at LIMIT 1",
+          String.class, notice.sourcePdfId(), notice.id());
+      if (!duplicate.isEmpty()) return mapper.readValue(duplicate.get(0), Notice.class);
+    }
     var ocrPages = notice.ocrPages() == null ? List.<Integer>of() : notice.ocrPages();
     if (ocrPages.size() > pdfLimits.maxPages() || ocrPages.stream().anyMatch(p -> p == null || p < 1 || p > pdfLimits.maxPages()))
       invalid("Invalid OCR page numbers.");
@@ -159,7 +168,8 @@ public class ReviewedNoticeController {
         }
       }
       if (!Set.of("date", "deadline", "exam").contains(kind)) invalid("Invalid event kind.");
-      boolean complete = !get(e, "subject").isEmpty() && (!kind.equals("exam") ||
+      boolean tracker = series.startsWith("TRACKER-");
+      boolean complete = !get(e, "subject").isEmpty() && (tracker || !kind.equals("exam") ||
           (!get(e, "paperCode").isEmpty() && !get(e, "branch").isEmpty() &&
            get(e, "semester").matches("[1-8]") && !get(e, "examType").isEmpty()));
       if (!get(e, "date").isEmpty()) {
@@ -170,7 +180,13 @@ public class ReviewedNoticeController {
           try { LocalTime.parse(get(e, field)); } catch (RuntimeException ex) { invalid("Invalid " + field + "."); }
         }
       }
-      if (!get(e, "startTime").isEmpty() && !get(e, "endTime").isEmpty()
+      if (!get(e, "startDate").isEmpty()) {
+        try {
+          if (LocalDate.parse(get(e, "startDate")).isAfter(LocalDate.parse(get(e, "date"))))
+            invalid("Invalid event date range.");
+        } catch (java.time.format.DateTimeParseException ex) { invalid("Invalid event date range."); }
+      }
+      if (get(e, "startDate").isEmpty() && !get(e, "startTime").isEmpty() && !get(e, "endTime").isEmpty()
           && get(e, "startTime").compareTo(get(e, "endTime")) >= 0) invalid("Invalid time range.");
       if (!get(e, "sourcePage").isEmpty()) {
         try { int page = Integer.parseInt(get(e, "sourcePage")); if (page < 1 || page > pdfLimits.maxPages()) invalid("Invalid source page."); }
@@ -179,6 +195,8 @@ public class ReviewedNoticeController {
       if (!complete && get(e, "reviewIssue").isEmpty()) e.put("reviewIssue", "Missing event identity");
       String key = StructuredNoticeEventExtractor.key(scope, kind, get(e,"branch"), get(e,"semester"),
           get(e,"paperCode"), get(e,"examType"), get(e,"action").isEmpty() ? get(e,"subject") : get(e,"action"));
+      if (tracker && !get(e, "action").isEmpty())
+        key = scope + "|tracker|" + get(e, "action").toUpperCase(java.util.Locale.ROOT);
       // Incomplete records have no reliable identity and must not be matched.
       if (!complete || !get(e, "reviewIssue").isEmpty()) key = "review|" + notice.id() + "|" + index;
       index++;
@@ -233,6 +251,7 @@ public class ReviewedNoticeController {
     String payload = mapper.writeValueAsString(normalized);
     jdbc.update("INSERT INTO reviewed_notice (id, payload) VALUES (?, CAST(? AS jsonb)) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload", notice.id(), payload);
     revisions.appendIfChanged(notice.id(), payload);
+    projection.project(notice.id());
     return normalized;
   }
 

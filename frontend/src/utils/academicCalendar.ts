@@ -33,7 +33,7 @@ export function buildCampusAlerts(
     alerts.push({
       id: `reminder:${notice.id}:${notice.date}:${window}`,
       title: notice.title,
-      message: `${notice.kind === 'exam' ? 'Exam' : 'Deadline'} ${timing}`,
+      message: `${notice.kind === 'exam' ? 'Exam' : /session|workshop/i.test(notice.category ?? '') || /workshop|session/i.test(notice.title) ? 'Session' : 'Deadline'} ${timing} · ${notice.date}${notice.startDate ? (notice.endTime ? ' · ' + notice.endTime : '') : notice.startTime ? ' · ' + notice.startTime + (notice.endTime ? '–' + notice.endTime : '') : ''}`,
       priority: window === 'soon' ? 'soon' : 'urgent',
       date: notice.date,
       sample: notice.sample,
@@ -79,9 +79,16 @@ export function calendarFile(notices: DashboardNotice[], now = new Date()): stri
     if (!Number.isFinite(start.getTime()) || start.toISOString().slice(0, 10) !== notice.date) continue
     const end = new Date(start)
     end.setUTCDate(end.getUTCDate() + 1)
+    const timed = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/
+    const utc = (date: string, time: string) => new Date(date + 'T' + time + (time.length === 5 ? ':00' : '') + '+05:30')
+      .toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
+    const rangeStart = notice.startDate && /^\d{4}-\d{2}-\d{2}$/.test(notice.startDate) &&
+      notice.startDate <= notice.date && Number.isFinite(Date.parse(notice.startDate)) ? notice.startDate : notice.date
+    const timing = notice.startTime && timed.test(notice.startTime)
+      ? [`DTSTART:${utc(rangeStart, notice.startTime)}`, ...(notice.endTime && timed.test(notice.endTime) && (rangeStart < notice.date || notice.endTime > notice.startTime) ? [`DTEND:${utc(notice.date, notice.endTime)}`] : [])]
+      : [`DTSTART;VALUE=DATE:${rangeStart.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${end.toISOString().slice(0, 10).replace(/-/g, '')}`]
     lines.push('BEGIN:VEVENT', `UID:${encodeURIComponent(notice.id)}@noticelens.local`,
-      `DTSTAMP:${stamp}`, `DTSTART;VALUE=DATE:${notice.date.replace(/-/g, '')}`,
-      `DTEND;VALUE=DATE:${end.toISOString().slice(0, 10).replace(/-/g, '')}`,
+      `DTSTAMP:${stamp}`, ...timing,
       `SUMMARY:${escapeCalendarText(notice.title)}`,
       `DESCRIPTION:${escapeCalendarText(notice.kind + ' · Source: ' + notice.source)}`, 'END:VEVENT')
   }

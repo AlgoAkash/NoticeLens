@@ -8,7 +8,7 @@ export type EventChange = {
   fields: string[]
 }
 
-const comparedFields: (keyof NoticeEvent)[] = ['date', 'startTime', 'endTime', 'reportingTime', 'venue', 'subject']
+const comparedFields: (keyof NoticeEvent)[] = ['date', 'startTime', 'endTime', 'reportingTime', 'venue', 'subject', 'branch', 'semester']
 const normalize = (value?: string) => (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
 
 export function compareNoticeEvents(original: NoticeEvent[], revised: NoticeEvent[]): EventChange[] {
@@ -29,10 +29,24 @@ export function compareNoticeEvents(original: NoticeEvent[], revised: NoticeEven
   // A changed exam type can change the key. Surface a possible match for review.
   const removed = [...before].filter(([key, rows]) => !after.has(key) && rows.length === 1 && !rows[0].reviewIssue)
   const added = [...after].filter(([key, rows]) => !before.has(key) && rows.length === 1 && !rows[0].reviewIssue)
+  // Within one notice series, a unique action can survive an audience expansion.
+  const actionIdentity = (e: NoticeEvent) => e.kind !== 'exam' && e.subject
+    ? [e.kind, e.subject].map(normalize).join('|') : ''
   for (const [key, rows] of removed) {
+    const identity = actionIdentity(rows[0])
+    if (!identity) continue
+    const candidates = added.filter(([, next]) => actionIdentity(next[0]) === identity)
+    if (candidates.length !== 1 || removed.filter(([, old]) => actionIdentity(old[0]) === identity).length !== 1) continue
+    const [nextKey, next] = candidates[0]
+    consumed.add(key); consumed.add(nextKey)
+    const fields = comparedFields.filter(field => normalize(rows[0][field]) !== normalize(next[0][field]))
+    changes.push({ key: nextKey, status: fields.length ? 'modified' : 'unchanged', previous: rows[0], revised: next[0], fields })
+  }
+  for (const [key, rows] of removed) {
+    if (consumed.has(key)) continue
     const identity = paperIdentity(rows[0])
     if (!identity) continue
-    const candidates = added.filter(([, next]) => paperIdentity(next[0]) === identity)
+    const candidates = added.filter(([k, next]) => !consumed.has(k) && paperIdentity(next[0]) === identity)
     const originals = removed.filter(([, old]) => paperIdentity(old[0]) === identity)
     if (candidates.length === 1 && originals.length === 1) {
       const [nextKey, next] = candidates[0]

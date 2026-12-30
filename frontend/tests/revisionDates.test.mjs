@@ -6,6 +6,16 @@ after(() => server.close())
 const { compareNoticeEvents, describeEvent } = await server.ssrLoadModule('/src/utils/revisionDates.ts')
 const event = (eventKey, fields = {}) => ({ eventKey, subject: 'DBMS', kind: 'exam', date: '2027-03-01', startTime: '09:30', endTime: '12:30', ...fields })
 
+test('matches unique placement actions when eligibility expands', () => {
+  const before = ['Registration', 'Online assessment', 'Technical interviews'].map(subject =>
+    event('old-' + subject, { kind: 'deadline', subject, branch: 'CSE,CSIT', semester: '7' }))
+  const after = before.map(e => ({ ...e, eventKey: 'new-' + e.subject, branch: 'CSE,CSIT,ECE' }))
+  after.push(event('verification', { kind: 'deadline', subject: 'Document verification' }))
+  const changes = compareNoticeEvents(before, after)
+  assert.equal(changes.filter(c => c.status === 'modified').length, 3)
+  assert.equal(changes.filter(c => c.status === 'added').length, 1)
+})
+
 test('matches by key across reorder, shared dates and repeated paper codes', () => {
   const a = event('CSIT|5|BCS501'), b = event('CSE|5|BCS501')
   const changes = compareNoticeEvents([a,b], [b,a])

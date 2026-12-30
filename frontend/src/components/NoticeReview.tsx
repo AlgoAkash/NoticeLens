@@ -12,11 +12,13 @@ type Props = { text: string; source: string; academicEvents: NoticeEvent[]; acad
 const fields: { key: keyof NoticeEvent; label: string; type?: string }[] = [
   { key: 'subject', label: 'Subject' }, { key: 'paperCode', label: 'Paper code' },
   { key: 'branch', label: 'Branch' }, { key: 'semester', label: 'Semester' },
+  { key: 'startDate', label: 'Range start date', type: 'date' },
   { key: 'date', label: 'Date', type: 'date' }, { key: 'examType', label: 'Exam type' },
   { key: 'startTime', label: 'Start time', type: 'time' }, { key: 'endTime', label: 'End time', type: 'time' },
   { key: 'reportingTime', label: 'Reporting time', type: 'time' }, { key: 'venue', label: 'Venue' },
   { key: 'category', label: 'Category' },
   { key: 'eligibility', label: 'Eligibility' },
+  { key: 'registrationStatus', label: 'Registration status' },
 ]
 
 export function NoticeReview({ text, source, sourcePdfId, ocrPages = [], academicEvents, academicDetails, series = '', issues, noticeId, onSaved, onSavingChange, onReset }: Props) {
@@ -100,7 +102,7 @@ export function NoticeReview({ text, source, sourcePdfId, ocrPages = [], academi
           {item.sourcePage && <p>Source page {item.sourcePage}</p>}
           {sourcePdfId && <button type="button" className={buttonStyles('text')} onClick={() => setPreview({
             id: 'review-' + index, title: item.subject || 'Notice source', date: item.date,
-            kind: item.kind === 'exam' ? 'exam' : 'deadline', source, text, sourcePdfId,
+            kind: item.kind === 'exam' ? 'exam' : item.kind === 'date' ? 'date' : 'deadline', source, text, sourcePdfId,
             sourcePage: item.sourcePage, evidence: item.evidence, ocr: ocrPages.includes(Number(item.sourcePage)),
           })}>Preview source page</button>}
           {item.evidence && <details><summary>Source evidence</summary><pre className="whitespace-pre-wrap">{item.evidence}</pre></details>}

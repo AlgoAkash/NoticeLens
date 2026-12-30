@@ -91,14 +91,14 @@ export function NoticesPage() {
   const cards: DashboardNotice[] = []
   for (const notice of saved) {
     notice.events.forEach((event, index) => {
-      if (event.reviewIssue || !event.date || (event.kind !== 'deadline' && event.kind !== 'exam')) return
+      if (event.reviewIssue || !event.date || !['date', 'deadline', 'exam'].includes(event.kind)) return
       cards.push({
         id: `${notice.id}:${event.eventKey ?? 'legacy-' + index}`, eventKey: event.eventKey,
         title: event.subject || notice.title,
-        date: event.date, kind: event.kind, source: notice.source, text: notice.text,
+        date: event.date, startDate: event.startDate, kind: event.kind as DashboardNotice['kind'], source: notice.source, text: notice.text,
         sourcePage: event.sourcePage, evidence: event.evidence, sourcePdfId: event.sourcePdfId || notice.sourcePdfId, noticeId: notice.id,
         ocr: Boolean(notice.ocrPages?.includes(Number(event.sourcePage))),
-        paperCode: event.paperCode, examType: event.examType, branch: event.branch, semester: event.semester,
+        paperCode: event.paperCode, examType: event.examType, category: event.category, branch: event.branch, semester: event.semester,
         eligibility: event.eligibility,
         subject: event.kind === 'exam' || event.paperCode || event.action?.includes('|') ? event.subject : undefined,
         startTime: event.startTime, endTime: event.endTime, reportingTime: event.reportingTime, venue: event.venue,
