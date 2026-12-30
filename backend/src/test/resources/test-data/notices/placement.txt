@@ -1,0 +1,4 @@
+Notice ID: PLACE-1
+Branch: CSE
+Semester: 7
+Placement drive deadline: 15/01/2027

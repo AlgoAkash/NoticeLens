@@ -2,7 +2,7 @@ package com.noticelens.controller;
 
 import java.util.Map;
 import com.noticelens.extraction.AcademicDetailDetector;
-import com.noticelens.extraction.AcademicEventDetector;
+import com.noticelens.extraction.StructuredNoticeEventExtractor;
 import com.noticelens.extraction.NoticeDateDetector;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -22,6 +22,11 @@ public class TextExtractionController {
       return ResponseEntity.badRequest().body(Map.of("message", "Enter notice text up to 20000 characters."));
     }
     String text = request.text().strip();
-    return ResponseEntity.ok(Map.of("text", text, "dates", dates.detect(text), "academicDetails", academics.detect(text), "academicEvents", new AcademicEventDetector().detect(text)));
+    StructuredNoticeEventExtractor.Result structured;
+    try { structured = new StructuredNoticeEventExtractor().extractText(text); }
+    catch (IllegalArgumentException exception) {
+      return ResponseEntity.unprocessableEntity().body(Map.of("message", exception.getMessage()));
+    }
+    return ResponseEntity.ok(Map.of("text", text, "dates", dates.detect(text), "academicDetails", academics.detect(text), "academicEvents", structured.events(), "series", structured.series(), "issues", structured.issues()));
   }
 }

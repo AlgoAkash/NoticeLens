@@ -1,10 +1,12 @@
-import { useState, type FormEvent } from 'react'
+import { buttonStyles } from './ui/buttonStyles'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { NoticeReview } from './NoticeReview'
+import { MultiStepLoader } from './ui/multi-step-loader'
 import type { NoticeEvent } from './ReviewedNotices'
 
 type DetectedDate = { date: string; deadline: boolean }
 type AcademicDetail = { label: string; value: string }
-type PdfDetails = { text?: string; dates?: DetectedDate[]; academicDetails?: AcademicDetail[]; academicEvents?: NoticeEvent[]; source?: string }
+type PdfDetails = { text?: string; dates?: DetectedDate[]; academicDetails?: AcademicDetail[]; academicEvents?: NoticeEvent[]; series?: string; issues?: string[]; source?: string }
 type Feedback = PdfDetails & {
   error: boolean
   message: string
@@ -12,13 +14,48 @@ type Feedback = PdfDetails & {
 
 const maxPdfBytes = 10 * 1024 * 1024
 const fieldStyle = 'mt-1 block w-full rounded-md border border-slate-300 px-3 py-2'
+const analysisSteps = [
+  { text: 'Validate notice input' },
+  { text: 'Extract text and academic details' },
+  { text: 'Prepare the review workspace' },
+]
 
 export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onSaved?: () => void }) {
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [checking, setChecking] = useState(false)
+  const [activeStep, setActiveStep] = useState(0)
+  const [saving, setSaving] = useState(false)
+  const [workspaceVersion, setWorkspaceVersion] = useState(0)
+  const [resetNotice, setResetNotice] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
+  const request = useRef<AbortController | null>(null)
+  useEffect(() => () => request.current?.abort(), [])
+  useEffect(() => {
+    if (workspaceVersion > 0) {
+      formRef.current?.querySelector<HTMLTextAreaElement>('textarea[name="noticeText"]')?.focus()
+    }
+  }, [workspaceVersion])
+
+  function resetWorkspace() {
+    request.current?.abort()
+    request.current = null
+    setWorkspaceVersion(version => version + 1)
+    setFeedback(null)
+    setChecking(false)
+    setActiveStep(0)
+    setResetNotice(true)
+  }
+
+  function cancelAnalysis() {
+    request.current?.abort()
+    request.current = null
+    setChecking(false)
+    setFeedback({ error: false, message: 'Analysis canceled. Your input is still available.' })
+  }
 
   async function reviewNotice(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    setResetNotice(false)
     const data = new FormData(event.currentTarget)
     const file = data.get('pdf')
     const hasFile = file instanceof File && file.name !== ''
@@ -33,61 +70,84 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
     let detectedDates: DetectedDate[] | undefined
     let academicDetails: AcademicDetail[] | undefined
     let academicEvents: NoticeEvent[] | undefined
+    let series = ''
+    let issues: string[] = []
+    const controller = new AbortController()
+    request.current?.abort()
+    request.current = controller
     if (hasFile) {
       if (!/\.pdf$/i.test(file.name) || (file.type && file.type !== 'application/pdf')) {
         return reject('Choose a PDF file.')
       }
       if (file.size === 0 || file.size > maxPdfBytes) return reject('Choose a nonempty PDF up to 10 MB.')
+      setActiveStep(0)
       setChecking(true)
       setFeedback(null)
       try {
-        if (await file.slice(0, 5).text() !== '%PDF-') return reject('This file has an invalid PDF header.')
-        const response = await fetch('/api/notices/extract-pdf', { method: 'POST', body: data })
+        const header = await file.slice(0, 5).text()
+        if (controller.signal.aborted) return
+        if (header !== '%PDF-') return reject('This file has an invalid PDF header.')
+        setActiveStep(1)
+        const response = await fetch('/api/notices/extract-pdf', { method: 'POST', body: data, signal: controller.signal })
         const result: PdfDetails & { message?: string } = await response.json()
+        if (controller.signal.aborted) return
         if (!response.ok || !result.text) return reject(result.message ?? 'Could not extract PDF text.')
+        setActiveStep(2)
         extractedText = result.text
         detectedDates = result.dates ?? []
         academicDetails = result.academicDetails ?? []
         academicEvents = result.academicEvents ?? []
+        series = result.series ?? ''
+        issues = result.issues ?? []
       } catch {
+        if (controller.signal.aborted) return
         return reject('Could not review the PDF. Check the connection and try again.')
       } finally {
-        setChecking(false)
+        if (!controller.signal.aborted) setChecking(false)
       }
     }
 
     if (!hasFile) {
+      setActiveStep(1)
       setChecking(true)
       try {
         const response = await fetch('/api/notices/extract-text', {
           method: 'POST',
+          signal: controller.signal,
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ text }),
         })
         const result: PdfDetails & { message?: string } = await response.json()
+        if (controller.signal.aborted) return
         if (!response.ok || !result.text) return reject(result.message ?? 'Could not review the notice text.')
+        setActiveStep(2)
         extractedText = result.text
         detectedDates = result.dates ?? []
         academicDetails = result.academicDetails ?? []
         academicEvents = result.academicEvents ?? []
+        series = result.series ?? ''
+        issues = result.issues ?? []
       } catch {
+        if (controller.signal.aborted) return
         return reject('Could not review the text. Check the connection and try again.')
       } finally {
-        setChecking(false)
+        if (!controller.signal.aborted) setChecking(false)
       }
     }
 
     const input = hasFile ? file.name : 'Pasted notice text'
     const date = published ? ' · Published ' + published : ''
-    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails, academicEvents, source })
+    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails, academicEvents, series, issues, source })
   }
 
   return (
     <section aria-labelledby={revisionId ? 'revision-upload-title' : 'notice-upload-title'} className="workspace-panel mt-8 rounded-lg border border-slate-200 bg-white p-5">
+      <MultiStepLoader loadingStates={analysisSteps} loading={checking} activeStep={activeStep} onCancel={cancelAnalysis} />
       <h2 id={revisionId ? 'revision-upload-title' : 'notice-upload-title'} className="text-lg font-semibold text-slate-900">Notice Upload</h2>
       <p className="mt-1 text-sm text-slate-600">Extract text from one PDF or review pasted notice text.</p>
-      <form className="mt-4" onSubmit={reviewNotice} onChange={() => setFeedback(null)}>
-        <fieldset disabled={checking} className="min-w-0 space-y-4">
+      <form key={workspaceVersion} ref={formRef} className="mt-4" onSubmit={reviewNotice}
+        onChange={() => { setFeedback(null); setResetNotice(false) }}>
+        <fieldset disabled={checking || saving} className="min-w-0 space-y-4">
           <label className="block text-sm">
             PDF file (up to 10 MB)
             <input name="pdf" type="file" accept=".pdf,application/pdf" className={fieldStyle} />
@@ -104,10 +164,16 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
             Publication date (optional)
             <input name="published" type="date" className={fieldStyle} />
           </label>
-          <button type="submit" className="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60">
-            {checking ? 'Checking PDF…' : 'Review notice'}
+          <button type="submit" className={buttonStyles('primary')}>
+            {checking ? 'Analyzing…' : 'Review notice'}
           </button>
         </fieldset>
+        <button type="button" disabled={saving} onClick={resetWorkspace}
+          className={buttonStyles('secondary', 'mt-3')}>
+          Reset analysis workspace
+        </button>
+        <p className="mt-1 text-xs text-slate-600">Clears the current input and unsaved review. Saved notices remain unchanged.</p>
+        {resetNotice && <p role="status" className="mt-2 text-sm text-slate-600">Workspace reset. Ready for a new notice.</p>}
         {feedback && (
           <p role={feedback.error ? 'alert' : 'status'} className="mt-4 break-words text-sm text-slate-700">
             {feedback.message}
@@ -124,7 +190,7 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
         )}
       </form>
       {feedback?.text && feedback.dates && feedback.academicDetails && (
-        <NoticeReview academicEvents={feedback.academicEvents ?? []} noticeId={revisionId} onSaved={onSaved} text={feedback.text} source={feedback.source ?? ''} dates={feedback.dates} academicDetails={feedback.academicDetails} />
+        <NoticeReview series={feedback.series} issues={feedback.issues ?? []} academicEvents={feedback.academicEvents ?? []} noticeId={revisionId} onSaved={onSaved} onSavingChange={setSaving} onReset={resetWorkspace} text={feedback.text} source={feedback.source ?? ''} academicDetails={feedback.academicDetails} />
       )}
     </section>
   )

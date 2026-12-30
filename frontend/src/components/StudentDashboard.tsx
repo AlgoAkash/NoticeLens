@@ -1,3 +1,4 @@
+import { buttonStyles } from './ui/buttonStyles'
 import { useState } from 'react'
 import { CalendarDays, ClipboardList, ExternalLink, GraduationCap, Link2 } from 'lucide-react'
 import type { DashboardNotice } from '../types/dashboard'
@@ -17,11 +18,19 @@ function NoticeCard({ notice, onSource }: { notice: DashboardNotice; onSource: (
         <span className={'rounded-full px-2.5 py-1 text-xs font-semibold ' + urgency.style}>{urgency.label}</span>
       </div>
       <h3 className="mt-4 text-lg font-semibold text-slate-900">{notice.title}</h3>
+      {(notice.paperCode || notice.examType) && <div className="mt-2 flex flex-wrap gap-2">
+        {notice.paperCode && <span className="rounded-md bg-indigo-100 px-2 py-1 text-xs font-semibold text-indigo-800">{notice.paperCode}</span>}
+        {notice.examType && <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-700">{notice.examType}</span>}
+      </div>}
       <p className="mt-3 flex items-center gap-2 text-sm text-slate-700">
         <CalendarDays aria-hidden="true" size={17} />
         <time dateTime={notice.date}>{formatNoticeDate(notice.date)}</time>
         <span className="text-slate-500">{timing}</span>
       </p>
+      {(notice.branch || notice.semester) && <p className="mt-2 text-sm text-slate-600">{[notice.branch && 'Branch ' + notice.branch, notice.semester && 'Semester ' + notice.semester].filter(Boolean).join(' · ')}</p>}
+      {notice.startTime && <p className="text-sm">Shift · {notice.startTime}{notice.endTime && '–' + notice.endTime}</p>}
+      {notice.reportingTime && <p className="text-sm">Reporting · {notice.reportingTime}</p>}
+      {notice.venue && <p className="text-sm">Venue · {notice.venue}</p>}
       {notice.updated && <span className="mt-2 self-start rounded-full bg-sky-100 px-2 py-1 text-xs text-sky-900">Deadline updated</span>}
       <div className="mt-auto pt-5">
         {url ? (
@@ -60,13 +69,13 @@ export function StudentDashboard({ notices }: { notices: DashboardNotice[] }) {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {(showAll ? upcoming : upcoming.slice(0, 12)).map(n => <NoticeCard key={n.id} notice={n} onSource={setSource} />)}
       </div>
-      {upcoming.length > 12 && <button type="button" className="mt-4 text-indigo-700 underline" onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer dates' : 'Show all upcoming dates'}</button>}
+      {upcoming.length > 12 && <button type="button" className={buttonStyles('text', 'mt-4')} onClick={() => setShowAll(!showAll)}>{showAll ? 'Show fewer dates' : 'Show all upcoming dates'}</button>}
       {past.length > 0 && <details className="mt-4"><summary>Past dates</summary>
         {past.map(n => <NoticeCard key={n.id} notice={n} onSource={setSource} />)}
       </details>}
       <section id="dashboard-source" className={source ? 'mt-4 rounded-xl bg-white p-5' : 'hidden'}>
         {source && <><h3>Source · {source.source}</h3><p className="whitespace-pre-wrap">{source.text}</p>
-          <button type="button" onClick={() => setSource(null)}>Close</button></>}
+          <button className={buttonStyles('secondary')} type="button" onClick={() => setSource(null)}>Close</button></>}
       </section>
     </section>
   )

@@ -1,0 +1,31 @@
+export type NoticeEvent = {
+  date: string
+  kind: string
+  eventKey?: string
+  subject?: string
+  paperCode?: string
+  branch?: string
+  semester?: string
+  category?: string
+  action?: string
+  examType?: string
+  startTime?: string
+  endTime?: string
+  reportingTime?: string
+  venue?: string
+  sourcePage?: string
+  evidence?: string
+  reviewIssue?: string
+  identityConfirmed?: string
+}
+
+export type ReviewedNotice = {
+  id: string
+  title: string
+  source: string
+  text: string
+  details: { label: string; value: string }[]
+  events: NoticeEvent[]
+  unresolvedDates: string[]
+  series?: string
+}

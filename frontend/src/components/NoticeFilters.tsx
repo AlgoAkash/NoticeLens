@@ -1,3 +1,4 @@
+import { buttonStyles } from './ui/buttonStyles'
 import { useState, type ReactNode } from 'react'
 import type { ReviewedNotice, NoticeEvent } from './ReviewedNotices'
 
@@ -10,6 +11,11 @@ function field(notice: ReviewedNotice, labels: string[]) {
   return notice.details.find(d => labels.includes(normalize(d.label)) && d.value.trim())?.value.trim() || ''
 }
 function eventValue(notice: ReviewedNotice, event: NoticeEvent, key: SelectField) {
+  // Structured events own their audience. Legacy date-only records may use notice details.
+  if (event.eventKey && !event.eventKey.startsWith('legacy|')) {
+    if (key === 'category') return event.category || (event.kind === 'exam' ? 'Exam' : event.kind === 'deadline' ? 'Deadline' : 'General')
+    return event[key] || ''
+  }
   if (key === 'subject') return event.subject || field(notice, ['course', 'course name', 'subject'])
   if (key === 'branch') return event.branch || field(notice, ['branch', 'department'])
   if (key === 'semester') return event.semester || field(notice, ['semester'])
@@ -54,7 +60,7 @@ export function NoticeFilters({ notices, children }: { notices: ReviewedNotice[]
         <label>From date<input type="date" className="block w-full rounded border p-2" value={filters.from} onChange={e => update('from', e.target.value)} /></label>
         <label>To date<input type="date" className="block w-full rounded border p-2" value={filters.to} onChange={e => update('to', e.target.value)} /></label>
       </div>
-      <button type="button" className="rounded border px-3 py-2" onClick={() => setFilters(empty)}>Clear filters</button>
+      <button type="button" className={buttonStyles('secondary')} onClick={() => setFilters(empty)}>Clear filters</button>
       <p role="status">{visible.length} of {notices.length} notices</p>
       {children(visible.map(notice => (filters.branch || filters.semester || filters.category || filters.subject || filters.from || filters.to)
         ? { ...notice, events: notice.events.filter(event => matchesEvent(notice, event, filters)) }

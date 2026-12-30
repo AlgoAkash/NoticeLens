@@ -1,0 +1,6 @@
+Notice ID: ASSIGN-1
+Branch: CSIT
+Semester: 5
+Subject: Database Systems
+Subject code: BCS501
+Assignment submission deadline: 2027-01-12

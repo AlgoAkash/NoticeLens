@@ -1,20 +1,68 @@
-type EventDate = { date: string; kind: string }
-export type DateChange = { kind: string; from: string | null; to: string | null }
+import type { NoticeEvent } from '../types/notice'
 
-export function compareNoticeDates(original: EventDate[], revised: EventDate[]): DateChange[] {
-  const changes: DateChange[] = []
-  const kinds = new Set([...original, ...revised].map(event => event.kind))
-  for (const kind of kinds) {
-    const before = new Set(original.filter(event => event.kind === kind).map(event => event.date))
-    const after = new Set(revised.filter(event => event.kind === kind).map(event => event.date))
-    const removed = [...before].filter(date => !after.has(date)).sort()
-    const added = [...after].filter(date => !before.has(date)).sort()
-    if (removed.length === 1 && added.length === 1) {
-      changes.push({ kind, from: removed[0], to: added[0] })
-      continue
+export type EventChange = {
+  key: string
+  status: 'unchanged' | 'modified' | 'added' | 'removed' | 'review'
+  previous: NoticeEvent | null
+  revised: NoticeEvent | null
+  fields: string[]
+}
+
+const comparedFields: (keyof NoticeEvent)[] = ['date', 'startTime', 'endTime', 'reportingTime', 'venue', 'subject']
+const normalize = (value?: string) => (value ?? '').trim().replace(/\s+/g, ' ').toLowerCase()
+
+export function compareNoticeEvents(original: NoticeEvent[], revised: NoticeEvent[]): EventChange[] {
+  function index(events: NoticeEvent[]) {
+    const map = new Map<string, NoticeEvent[]>()
+    for (const event of events) {
+      const key = event.eventKey?.trim()
+      if (key) map.set(key, [...(map.get(key) ?? []), event])
     }
-    removed.forEach(date => changes.push({ kind, from: date, to: null }))
-    added.forEach(date => changes.push({ kind, from: null, to: date }))
+    return map
   }
+  const before = index(original), after = index(revised)
+  const changes: EventChange[] = []
+  const keys = new Set([...before.keys(), ...after.keys()])
+  const consumed = new Set<string>()
+  const paperIdentity = (e: NoticeEvent) => e.paperCode && e.branch && e.semester
+    ? [e.branch, e.semester, e.paperCode].map(normalize).join('|') : ''
+  // A changed exam type can change the key. Surface a possible match for review.
+  const removed = [...before].filter(([key, rows]) => !after.has(key) && rows.length === 1 && !rows[0].reviewIssue)
+  const added = [...after].filter(([key, rows]) => !before.has(key) && rows.length === 1 && !rows[0].reviewIssue)
+  for (const [key, rows] of removed) {
+    const identity = paperIdentity(rows[0])
+    if (!identity) continue
+    const candidates = added.filter(([, next]) => paperIdentity(next[0]) === identity)
+    const originals = removed.filter(([, old]) => paperIdentity(old[0]) === identity)
+    if (candidates.length === 1 && originals.length === 1) {
+      const [nextKey, next] = candidates[0]
+      consumed.add(key); consumed.add(nextKey)
+      changes.push({ key: 'review:' + key, status: 'review', previous: rows[0], revised: next[0], fields: ['examType'] })
+    }
+  }
+  for (const key of keys) {
+    if (consumed.has(key)) continue
+    const a = before.get(key) ?? [], b = after.get(key) ?? []
+    const previous = a[0] ?? null, next = b[0] ?? null
+    if (a.length > 1 || b.length > 1 || previous?.reviewIssue || next?.reviewIssue) {
+      changes.push({ key, status: 'review', previous, revised: next, fields: [] })
+    } else if (!previous || !next) {
+      changes.push({ key, status: previous ? 'removed' : 'added', previous, revised: next, fields: [] })
+    } else {
+      const fields = comparedFields.filter(field => normalize(previous[field]) !== normalize(next[field]))
+      changes.push({ key, status: fields.length ? 'modified' : 'unchanged', previous, revised: next, fields })
+    }
+  }
+  // Legacy records have no reliable identity. Never pair them by date or position.
+  for (const event of original.filter(e => !e.eventKey))
+    changes.push({ key: '', status: 'review', previous: event, revised: null, fields: [] })
+  for (const event of revised.filter(e => !e.eventKey))
+    changes.push({ key: '', status: 'review', previous: null, revised: event, fields: [] })
   return changes
+}
+
+export function describeEvent(event: NoticeEvent | null) {
+  if (!event) return '—'
+  return [event.date || 'Date unconfirmed', event.startTime && `${event.startTime}${event.endTime ? '–' + event.endTime : ''}`,
+    event.reportingTime && 'Reporting ' + event.reportingTime, event.venue && 'Venue ' + event.venue].filter(Boolean).join(' · ')
 }

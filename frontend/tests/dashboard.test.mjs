@@ -4,12 +4,31 @@ import { createServer } from 'vite'
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
-const server = await createServer({ server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
+const server = await createServer({ optimizeDeps: { noDiscovery: true, include: [] }, server: { middlewareMode: true, hmr: false, ws: false }, appType: 'custom' })
 after(() => server.close())
 
 const { daysUntil, urgencyFor, sourceUrl } = await server.ssrLoadModule('/src/utils/dashboardDates.ts')
 const { StudentDashboard } = await server.ssrLoadModule('/src/components/StudentDashboard.tsx')
 const { NoticeReview } = await server.ssrLoadModule('/src/components/NoticeReview.tsx')
+const { NoticeUpload } = await server.ssrLoadModule('/src/components/NoticeUpload.tsx')
+const { MultiStepLoader } = await server.ssrLoadModule('/src/components/ui/multi-step-loader.tsx')
+
+test('analysis loader identifies the active step and exposes cancellation', () => {
+  const props = { loadingStates: [{ text: 'Validate input' }, { text: 'Extract details' }],
+    activeStep: 1, onCancel: () => {} }
+  const html = renderToStaticMarkup(createElement(MultiStepLoader, { ...props, loading: true }))
+  assert.match(html, /role="dialog"/)
+  assert.match(html, /aria-current="step"/)
+  assert.match(html, /Cancel analysis/)
+  assert.match(html, /Extract details/)
+  assert.doesNotMatch(renderToStaticMarkup(createElement(MultiStepLoader, { ...props, loading: false })), /role="dialog"/)
+})
+
+test('upload provides a reset control that explains saved notices are preserved', () => {
+  const html = renderToStaticMarkup(createElement(NoticeUpload))
+  assert.match(html, /type="button"[^>]*>Reset analysis workspace<\/button>/)
+  assert.match(html, /Saved notices remain unchanged/)
+})
 
 test('calendar days and urgency boundaries', () => {
   const today = new Date(2027, 0, 15, 12)
@@ -45,12 +64,24 @@ test('review flags ambiguous dates and offers explicit event types', () => {
   const html = renderToStaticMarkup(createElement(NoticeReview, {
     text: 'Deadline: 01/02/2027',
     source: 'Computer Science Office',
-    dates: [],
+    academicEvents: [{ date: '', kind: 'deadline', reviewIssue: 'Ambiguous numeric date' }],
+    issues: ['Ambiguous date: 01/02/2027'],
     academicDetails: [{ label: 'Semester', value: '5' }],
-    onConfirm() {},
   }))
   assert.match(html, /Ambiguous date: /)
   assert.match(html, /01\/02\/2027/)
   assert.match(html, /Semester/)
   assert.match(html, /Save reviewed notice/)
+})
+
+test('structured exam summaries expose academic identity and shift', () => {
+  const html = renderToStaticMarkup(createElement(NoticeReview, {
+    text: 'Exam notice', source: 'Office', issues: [], academicDetails: [],
+    academicEvents: [{ subject: 'Database Systems', paperCode: 'BCS501', branch: 'CSIT',
+      semester: '5', date: '2027-03-01', kind: 'exam', startTime: '09:30' }],
+  }))
+  assert.match(html, /<details open=""/)
+  for (const value of ['Database Systems', 'BCS501', 'CSIT', 'Sem 5', '2027-03-01', '09:30']) {
+    assert.ok(html.includes(value), value)
+  }
 })

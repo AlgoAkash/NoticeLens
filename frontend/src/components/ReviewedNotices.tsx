@@ -1,27 +1,11 @@
+import { buttonStyles } from './ui/buttonStyles'
 import { useEffect, useState } from 'react'
 import { NoticeFilters } from './NoticeFilters'
 import { NoticeUpload } from './NoticeUpload'
 import { NoticeHistory } from './NoticeHistory'
 
-export type NoticeEvent = {
-  date: string
-  kind: string
-  subject?: string
-  paperCode?: string
-  branch?: string
-  semester?: string
-  category?: string
-}
-
-export type ReviewedNotice = {
-  id: string
-  title: string
-  source: string
-  text: string
-  details: { label: string; value: string }[]
-  events: NoticeEvent[]
-  unresolvedDates: string[]
-}
+import type { NoticeEvent, ReviewedNotice } from '../types/notice'
+export type { NoticeEvent, ReviewedNotice } from '../types/notice'
 
 export async function saveReviewedNotice(notice: ReviewedNotice) {
   const response = await fetch('/api/reviewed-notices', {
@@ -29,7 +13,10 @@ export async function saveReviewedNotice(notice: ReviewedNotice) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(notice),
   })
-  if (!response.ok) throw new Error('Could not save the reviewed notice.')
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}))
+    throw new Error(error.detail || error.message || 'Could not save the reviewed notice.')
+  }
   window.dispatchEvent(new Event('reviewed-notice-saved'))
 }
 
@@ -37,15 +24,21 @@ function NoticeEventList({ notice }: { notice: ReviewedNotice }) {
   const [showAll, setShowAll] = useState(false)
   return <>
     <ul className="my-3 space-y-1">
-      {(showAll ? notice.events : notice.events.slice(0, 6)).map((event, index) => <li key={index} className="rounded bg-slate-50 p-2">
+      {(showAll ? notice.events : notice.events.slice(0, 6)).map((event, index) => <li key={notice.id + ':' + (event.eventKey ?? 'legacy-' + index)} className="rounded bg-slate-50 p-2">
         <strong>{event.subject || notice.title}</strong> · {event.kind} · <time dateTime={event.date}>{event.date}</time>
         {event.paperCode && <> · {event.paperCode}</>}
         {event.branch && <> · {event.branch}</>}
         {event.semester && <> · Semester {event.semester}</>}
         {event.category && <> · {event.category}</>}
+        {event.examType && <> · {event.examType}</>}
+        {event.startTime && <> · {event.startTime}{event.endTime && '–' + event.endTime}</>}
+        {event.reportingTime && <> · Reporting {event.reportingTime}</>}
+        {event.venue && <> · {event.venue}</>}
+        {event.sourcePage && <> · Page {event.sourcePage}</>}
+        {event.reviewIssue && <p className="text-amber-800">Needs review · {event.reviewIssue}</p>}
       </li>)}
     </ul>
-    {notice.events.length > 6 && <button type="button" className="text-indigo-700 underline" onClick={() => setShowAll(!showAll)}>
+    {notice.events.length > 6 && <button type="button" className={buttonStyles('text')} onClick={() => setShowAll(!showAll)}>
       {showAll ? 'Show fewer dates' : `Show all ${notice.events.length} dates`}
     </button>}
   </>
@@ -87,7 +80,7 @@ export function ReviewedNotices() {
           <NoticeEventList notice={notice} />
           {notice.unresolvedDates.map(date => <p key={date}>Flagged date: {date}</p>)}
           <div className="mt-3">
-            <button type="button" className="text-indigo-700 underline" onClick={() => setRevising(revising === notice.id ? null : notice.id)}>
+            <button type="button" className={buttonStyles('text')} onClick={() => setRevising(revising === notice.id ? null : notice.id)}>
               {revising === notice.id ? 'Cancel revision' : 'Revise notice'}
             </button>
           </div>

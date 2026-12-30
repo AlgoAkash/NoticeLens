@@ -30,6 +30,19 @@ No business logic, application API endpoints, authentication, notice parsing, or
 | PDF processing | Apache PDFBox |
 | Version control | Git |
 
+### Large PDF processing
+
+PDFBox extracts pages in batches of 10 by default, retaining original page numbers.
+The default maximum is 150 pages and 600,000 extracted characters, including
+page separators. Set `PDF_MAX_PAGES`, `PDF_BATCH_SIZE`, and
+`PDF_MAX_TEXT_CHARACTERS` in the backend environment to configure these limits.
+Restart Spring Boot after changing them.
+
+The upload size limit remains 10 MB and the structured event limit remains 2,000.
+Batching bounds page processing, while the final text and event records are
+still collected for review and saving. Oversized documents are rejected without
+partial results. Scanned PDFs require selectable text and are not OCR processed.
+
 ## Directory structure
 
 ```text

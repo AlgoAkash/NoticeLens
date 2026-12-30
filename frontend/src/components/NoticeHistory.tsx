@@ -1,6 +1,7 @@
+import { buttonStyles } from './ui/buttonStyles'
 import { useEffect, useState } from 'react'
 import type { ReviewedNotice } from './ReviewedNotices'
-import { compareNoticeDates } from '../utils/revisionDates'
+import { compareNoticeEvents, describeEvent } from '../utils/revisionDates'
 
 type Revision = { number: number; createdAt: string; notice: ReviewedNotice }
 
@@ -36,10 +37,10 @@ export function NoticeHistory({ noticeId }: { noticeId: string }) {
   }, [noticeId, open])
   const original = history.find(item => item.number === from)
   const revised = history.find(item => item.number === to)
-  const changes = original && revised ? compareNoticeDates(original.notice.events, revised.notice.events) : []
+  const changes = original && revised ? compareNoticeEvents(original.notice.events, revised.notice.events) : []
   return (
     <div className="mt-4 space-y-3 border-t border-slate-200 pt-3">
-      <button type="button" className="text-indigo-700 underline" aria-expanded={open} onClick={() => setOpen(!open)}>
+      <button type="button" className={buttonStyles('text')} aria-expanded={open} onClick={() => setOpen(!open)}>
         {open ? 'Hide history' : 'Revision history'}
       </button>
       {open && <div className="space-y-3">
@@ -58,12 +59,19 @@ export function NoticeHistory({ noticeId }: { noticeId: string }) {
               </select>
             </label>
           </div>
-          <h4 className="font-semibold">Date changes</h4>
-          {changes.length === 0 && <p>No date changes between these revisions.</p>}
+          <h4 className="font-semibold">Event changes</h4>
+          <p>{changes.filter(c => c.status === 'unchanged').length} unchanged</p>
+          {!changes.some(c => c.status !== 'unchanged') && <p>No event changes between these revisions.</p>}
           <ul className="space-y-1">
-            {changes.map((change, index) => <li key={index} className="rounded bg-amber-50 p-2 text-amber-950">
-              {change.kind}: {change.from ?? 'Added'} → {change.to ?? 'Removed'}
-            </li>)}
+            {changes.filter(c => c.status !== 'unchanged').map((change, index) => {
+              const event = change.revised ?? change.previous
+              return <li key={change.key || 'review-' + index} className="rounded bg-amber-50 p-2 text-amber-950">
+                <strong>{change.status} · {event?.subject || 'Unidentified event'}</strong>
+                <p>{[event?.branch, event?.semester && 'Semester ' + event.semester, event?.paperCode].filter(Boolean).join(' · ')}</p>
+                <p>Previous · {describeEvent(change.previous)}</p><p>Revised · {describeEvent(change.revised)}</p>
+                {change.status === 'review' && <p>Identity requires manual review.</p>}
+              </li>
+            })}
           </ul>
           <div className="grid gap-3 sm:grid-cols-2">
             <div><h4 className="font-semibold">Original text</h4><pre className="extracted-text whitespace-pre-wrap rounded bg-slate-50 p-3">{original?.notice.text}</pre></div>
