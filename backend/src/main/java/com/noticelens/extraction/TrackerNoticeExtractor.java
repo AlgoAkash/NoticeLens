@@ -171,6 +171,11 @@ public class TrackerNoticeExtractor {
         .replaceAll("(?i);\\s*closes\\s+", " closes ")
         .replaceAll("(?i),\\s*(?=(?:applications close|shortlist/mentoring|prototype due|finalists|finale|evaluation after)\\b)", "; ");
     for (String clause : timing.split(";|(?<=\\.)\\s+(?=[A-Z])")) {
+      if (clause.matches("(?is).*(status reference|not a new event|not a\\s+kickoff|no registration receipt|do not assume|prior planning document).*")) continue;
+      if (clause.matches("(?is).*future kickoff.*(?:not been announced|not announced).*")) {
+        add(heading, "Kickoff", "Kickoff", null, null, "", "", page, clause, series, events, issues, "Date not confirmed");
+        continue;
+      }
       if (clause.matches("(?is).*\\bas of\\b.*") || clause.matches("(?is).*public listing prints.*")) continue;
       var ds = dates(clause, first, last);
       if (ds.isEmpty()) {
@@ -199,7 +204,9 @@ public class TrackerNoticeExtractor {
         String label = "";
         while (round.find()) label = round.group(1).toUpperCase(Locale.ROOT);
         String lower = prefix.toLowerCase(Locale.ROOT);
-        if (lower.contains("evaluation after")) label = "Evaluation";
+        if (lower.contains("confirm your team")) label = "Confirmation";
+        else if (lower.contains("proposal")) label = "Proposal deadline";
+        else if (lower.contains("evaluation after")) label = "Evaluation";
         else if (lower.contains("shortlist")) label = "Shortlist";
         else if (lower.contains("finalists")) label = "Finalists";
         else if (lower.contains("finale")) label = "Finale";
@@ -224,7 +231,8 @@ public class TrackerNoticeExtractor {
         else if (lower.contains("results")) label = "Results";
         else if (label.isEmpty() && (lower.contains("kickoff") || lower.contains("starts"))) label = "Kickoff";
         else if (label.isEmpty() && (lower.contains("submit") || lower.contains("submission"))) label = "Submission";
-        String category = classification(label.isEmpty() ? prefix : label);
+        String category = label.equals("Proposal deadline") || label.equals("Build and submission")
+            ? "Submission" : classification(label.isEmpty() ? prefix : label);
         if (label.equals("Registration opens")) category = "Registration opening";
         if (label.matches("R[1-9]")) category = "Submission";
         if (label.isEmpty()) label = category;
@@ -235,7 +243,7 @@ public class TrackerNoticeExtractor {
         if (sameDayTimes.find()) {
           endTime = String.format(Locale.ROOT, "%02d:%s", Integer.parseInt(sameDayTimes.group(3)), sameDayTimes.group(4));
         }
-        if (j + 1 < ds.size() && suffix.matches("(?is)\\s*(?:\\d{1,2}:\\d{2}\\s*)?(?:[–—-]|,?\\s*closes|,\\s*mandatory individually by)\\s*")) {
+        if (j + 1 < ds.size() && suffix.matches("(?is)\\s*(?:\\d{1,2}:\\d{2}\\s*)?(?:[–—-]|(?:and\\s+)?closes|,\\s*mandatory individually by)\\s*")) {
           var next = ds.get(++j);
           end = next.date();
           String tail = clause.substring(next.end(), j + 1 < ds.size() ? ds.get(j + 1).start() : clause.length());
@@ -285,7 +293,8 @@ public class TrackerNoticeExtractor {
       Map<String,Map<String,String>> events, List<String> issues, String issue) {
     String subject = heading.equals("University exams") ? label : heading + " · " + label;
     String kind = category.equals("Exam") ? "exam"
-        : Set.of("Registration", "Submission", "Application", "Confirmation").contains(category) ? "deadline" : "date";
+        : !label.toLowerCase(Locale.ROOT).contains("opens")
+            && Set.of("Registration", "Submission", "Application", "Confirmation").contains(category) ? "deadline" : "date";
     // Tracker exams lack paper codes, so use the named action as their identity.
     String key = series + "|tracker|" + subject.toUpperCase(Locale.ROOT);
     var event = new LinkedHashMap<String,String>();

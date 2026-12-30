@@ -23,7 +23,7 @@ public class NormalizedEventSearchService {
         String paperCode, String kind, String examType, LocalDate date,
         LocalTime reportingTime, LocalTime startTime, LocalTime endTime,
         String venue, Integer sourcePage, String sourceReference,
-        String sourcePdfId, List<Audience> audiences) {}
+        String sourcePdfId, List<Audience> audiences, LocalDate startDate) {}
 
     public List<Event> search(String branch, Integer semester,
             String category, String subject, String keyword,
@@ -34,7 +34,7 @@ public class NormalizedEventSearchService {
             throw new IllegalArgumentException("Invalid date range");
 
         var params = new MapSqlParameterSource()
-            .addValue("branch", normalized(branch))
+            .addValue("branch", normalizedBranch(branch))
             .addValue("semester", semester)
             .addValue("category", normalized(category))
             .addValue("subject", normalized(subject))
@@ -44,15 +44,15 @@ public class NormalizedEventSearchService {
 
         return jdbc.query("""
             SELECT e.*, n.payload->>'title' AS title,
-                (SELECT j->>'sourcePdfId'
+                COALESCE((SELECT j->>'sourcePdfId'
                  FROM jsonb_array_elements(n.payload->'events') j
                  WHERE j->>'eventKey' = e.canonical_event_key
-                 LIMIT 1) AS source_pdf_id
+                 LIMIT 1), n.payload->>'sourcePdfId') AS source_pdf_id
             FROM normalized_active_events e
             JOIN reviewed_notice n ON n.id = e.notice_id
             WHERE EXISTS (
                 SELECT 1 FROM jsonb_array_elements(e.audiences) a
-                WHERE (:branch = '' OR upper(a->>'branch') IN (:branch, 'ALL'))
+                WHERE (:branch = '' OR regexp_replace(regexp_replace(upper(a->>'branch'), '^BT[ -]+', ''), '[ -]+', '', 'g') IN (:branch, 'ALL'))
                   AND (CAST(:semester AS integer) IS NULL
                        OR (a->>'semester')::integer = :semester)
                   AND (:category = '' OR upper(a->>'category') = :category)
@@ -63,7 +63,7 @@ public class NormalizedEventSearchService {
                 e.paper_code, e.source_reference, n.payload->>'title',
                 n.payload->>'text')), :keyword) > 0)
             AND (CAST(:fromDate AS date) IS NULL OR e.deadline_date >= :fromDate)
-            AND (CAST(:toDate AS date) IS NULL OR e.deadline_date <= :toDate)
+            AND (CAST(:toDate AS date) IS NULL OR COALESCE(e.start_date, e.deadline_date) <= :toDate)
             ORDER BY e.deadline_date, e.start_time, e.event_id
             """, params, (r, i) -> new Event(
                 r.getObject("notice_id", UUID.class), r.getInt("revision"),
@@ -76,8 +76,13 @@ public class NormalizedEventSearchService {
                 r.getObject("end_time", LocalTime.class), r.getString("venue"),
                 r.getObject("source_page", Integer.class),
                 r.getString("source_reference"), r.getString("source_pdf_id"),
-                List.of(mapper.readValue(r.getString("audiences"), Audience[].class))
+                List.of(mapper.readValue(r.getString("audiences"), Audience[].class)),
+                r.getObject("start_date", LocalDate.class)
             ));
+    }
+
+    private String normalizedBranch(String value) {
+        return normalized(value).replaceFirst("^BT[ -]+", "").replaceAll("[ -]+", "");
     }
 
     private String normalized(String value) {

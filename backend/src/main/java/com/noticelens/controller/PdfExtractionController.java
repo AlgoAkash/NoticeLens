@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import com.noticelens.extraction.AcademicDetailDetector;
 import com.noticelens.extraction.StructuredNoticeEventExtractor;
+import com.noticelens.extraction.EventClassification;
 import com.noticelens.extraction.NoticeDateDetector;
 import com.noticelens.extraction.PdfTextExtractor;
 import org.springframework.http.ResponseEntity;
@@ -43,7 +44,7 @@ public class PdfExtractionController {
       result.put("text", text);
       result.put("dates", dates);
       result.put("academicDetails", academicDetails);
-      result.put("academicEvents", structured.events());
+      result.put("academicEvents", structured.events().stream().map(EventClassification::enrich).toList());
       result.put("series", structured.series());
       result.put("issues", structured.issues());
       result.put("ocrPages", document.ocrPages());

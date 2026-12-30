@@ -8,6 +8,7 @@ export type NoticeEvent = {
   branch?: string
   semester?: string
   category?: string
+  eventClass?: string
   action?: string
   examType?: string
   startTime?: string

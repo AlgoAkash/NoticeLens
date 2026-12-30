@@ -3,6 +3,7 @@ package com.noticelens.controller;
 import java.util.Map;
 import com.noticelens.extraction.AcademicDetailDetector;
 import com.noticelens.extraction.StructuredNoticeEventExtractor;
+import com.noticelens.extraction.EventClassification;
 import com.noticelens.extraction.NoticeDateDetector;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,6 +28,6 @@ public class TextExtractionController {
     catch (IllegalArgumentException exception) {
       return ResponseEntity.unprocessableEntity().body(Map.of("message", exception.getMessage()));
     }
-    return ResponseEntity.ok(Map.of("text", text, "dates", dates.detect(text), "academicDetails", academics.detect(text), "academicEvents", structured.events(), "series", structured.series(), "issues", structured.issues()));
+    return ResponseEntity.ok(Map.of("text", text, "dates", dates.detect(text), "academicDetails", academics.detect(text), "academicEvents", structured.events().stream().map(EventClassification::enrich).toList(), "series", structured.series(), "issues", structured.issues()));
   }
 }

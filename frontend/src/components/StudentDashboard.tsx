@@ -63,7 +63,9 @@ export function StudentDashboard({ notices }: { notices: DashboardNotice[] }) {
       if (event.key === completedDatesStorageKey || event.key === null) setCompletedKeys(readCompletedDates())
     }
     window.addEventListener('storage', sync)
-    return () => window.removeEventListener('storage', sync)
+    const refresh = () => setCompletedKeys(readCompletedDates())
+    window.addEventListener('noticelens-completion', refresh)
+    return () => { window.removeEventListener('storage', sync); window.removeEventListener('noticelens-completion', refresh) }
   }, [])
   function toggleCompleted(notice: DashboardNotice) {
     const key = completionKey(notice)
@@ -71,6 +73,7 @@ export function StudentDashboard({ notices }: { notices: DashboardNotice[] }) {
     const next = wasCompleted ? completedKeys.filter(k => k !== key) : [...completedKeys, key]
     setCompletedKeys(next)
     const saved = writeCompletedDates(next)
+    if (saved) window.dispatchEvent(new Event('noticelens-completion'))
     setCompletionMessage((wasCompleted ? 'Completion removed.' : 'Date marked completed.') +
       (saved ? '' : ' Browser storage is unavailable, so this change may not persist.'))
   }

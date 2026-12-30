@@ -5,9 +5,12 @@ import { PageHeader } from '../components/PageHeader'
 import { StudentDashboard } from '../components/StudentDashboard'
 import { StudentProfilePanel } from '../components/StudentProfilePanel'
 import { ReviewedNotices, type ReviewedNotice } from '../components/ReviewedNotices'
+import { WorkspaceInsights } from '../components/WorkspaceInsights'
 import type { DashboardNotice } from '../types/dashboard'
 import { localDateString } from '../utils/dashboardDates'
 import { compareNoticeEvents } from '../utils/revisionDates'
+import { conflictCards, profileQuery, type ConflictResponse } from '../utils/workspaceApi'
+import { eventOverlaps, type EventOverlap } from '../utils/workspaceInsights'
 import type { DateRevision } from '../utils/academicCalendar'
 import { filterDashboardForProfile, profileStorageKey, readStudentProfile, type StudentProfile } from '../utils/studentProfile'
 
@@ -42,6 +45,8 @@ export function NoticesPage() {
   const [saved, setSaved] = useState<ReviewedNotice[]>([])
   const [revisions, setRevisions] = useState<DateRevision[]>([])
   const [revisionError, setRevisionError] = useState(false)
+  const [serverConflicts, setServerConflicts] = useState<ConflictResponse[] | null>(null)
+  const [conflictError, setConflictError] = useState(false)
   const [profile, setProfile] = useState<StudentProfile | null>(readStudentProfile)
   useEffect(() => {
     const syncProfile = (event: StorageEvent) => {
@@ -83,6 +88,18 @@ export function NoticesPage() {
     window.addEventListener('reviewed-notice-saved', load)
     return () => { active = false; window.removeEventListener('reviewed-notice-saved', load) }
   }, [])
+  useEffect(() => {
+    let active = true
+    setServerConflicts(null)
+    setConflictError(false)
+    if (!profile) return () => { active = false }
+    fetch('/api/workspace/conflicts?' + profileQuery(profile)).then(response => {
+      if (!response.ok) throw new Error()
+      return response.json() as Promise<ConflictResponse[]>
+    }).then(data => { if (active) setServerConflicts(data) })
+      .catch(() => { if (active) setConflictError(true) })
+    return () => { active = false }
+  }, [profile, saved])
   const titles = Object.fromEntries(saved.map(notice => [notice.id, notice.title]))
   const updatedKeys = new Set(revisions.flatMap(revision =>
     compareNoticeEvents(revision.previousEvents, revision.currentEvents)
@@ -98,7 +115,7 @@ export function NoticesPage() {
         date: event.date, startDate: event.startDate, kind: event.kind as DashboardNotice['kind'], source: notice.source, text: notice.text,
         sourcePage: event.sourcePage, evidence: event.evidence, sourcePdfId: event.sourcePdfId || notice.sourcePdfId, noticeId: notice.id,
         ocr: Boolean(notice.ocrPages?.includes(Number(event.sourcePage))),
-        paperCode: event.paperCode, examType: event.examType, category: event.category, branch: event.branch, semester: event.semester,
+        paperCode: event.paperCode, examType: event.examType, category: event.category, eventClass: event.eventClass, branch: event.branch, semester: event.semester,
         eligibility: event.eligibility,
         subject: event.kind === 'exam' || event.paperCode || event.action?.includes('|') ? event.subject : undefined,
         startTime: event.startTime, endTime: event.endTime, reportingTime: event.reportingTime, venue: event.venue,
@@ -108,6 +125,8 @@ export function NoticesPage() {
   }
   const allNotices = [...samples, ...cards]
   const personalized = filterDashboardForProfile(allNotices, profile)
+  const conflicts: EventOverlap[] = profile && serverConflicts
+    ? conflictCards(serverConflicts, personalized) : eventOverlaps(personalized)
   return (
     <div className="app-shell min-h-screen">
       <PageHeader />
@@ -115,7 +134,8 @@ export function NoticesPage() {
         <StudentProfilePanel profile={profile} notices={cards} onSave={saveProfile} />
         <StudentDashboard notices={personalized} />
         <AlertsCalendar notices={personalized} profile={profile}
-          revisions={revisions} titles={titles} revisionError={revisionError} />
+          revisions={revisions} titles={titles} revisionError={revisionError} conflicts={conflicts} />
+        <WorkspaceInsights notices={personalized} saved={saved} revisions={revisions} profile={profile} conflicts={conflicts} conflictError={conflictError} />
         <NoticeUpload />
         <ReviewedNotices />
       </main>

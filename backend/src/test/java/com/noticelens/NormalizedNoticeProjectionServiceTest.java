@@ -20,7 +20,14 @@ class NormalizedNoticeProjectionServiceTest {
 
     @Test
     void savingProjectsMultiAudienceDeadlinesAndDeduplicatesPdf() throws Exception {
-        String hash = sourcePdfs.save("synthetic projection PDF bytes".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        byte[] bytes;
+        try (var pdf = new org.apache.pdfbox.pdmodel.PDDocument();
+             var output = new java.io.ByteArrayOutputStream()) {
+            pdf.addPage(new org.apache.pdfbox.pdmodel.PDPage());
+            pdf.save(output);
+            bytes = output.toByteArray();
+        }
+        String hash = sourcePdfs.save(bytes);
         UUID id = UUID.randomUUID();
         var events = List.of(
             Map.of("kind", "deadline", "subject", "Applications", "date", "2027-01-27", "branch", "ALL", "semester", "3,5"),
@@ -98,4 +105,53 @@ class NormalizedNoticeProjectionServiceTest {
         assertEquals(1, projection.project(second).projected());
         assertEquals(1, count(second, "ACTIVE"));
     }
+
+    @Test
+    void revisedPlacementReplacesEveryActiveAudience() throws Exception {
+        var extractor = new com.noticelens.extraction.StructuredNoticeEventExtractor();
+        var pdf = new com.noticelens.extraction.PdfTextExtractor();
+        var events = new ArrayList<List<Map<String,String>>>();
+        for (String name : List.of("03_placement_original.pdf", "04_placement_revised.pdf")) {
+            try (var in = getClass().getResourceAsStream("/test-data/complete-regression/" + name)) {
+                assertNotNull(in);
+                events.add(extractor.extract(pdf.extract(in.readAllBytes())).events());
+            }
+        }
+        UUID id = UUID.randomUUID();
+        save(id, events.getFirst());
+        assertEquals(6, count(id, "ACTIVE"));
+        save(id, events.getLast());
+        projection.project(id);
+        projection.project(id);
+        assertEquals(12, count(id, "ACTIVE"));
+        assertEquals(6, count(id, "SUPERSEDED"));
+        var audiences = jdbc.queryForList("""
+            SELECT c.branch, count(*) AS total FROM deadlines d
+            JOIN notices n ON n.id = d.notice_id
+            JOIN student_categories c ON c.id = d.student_category_id
+            WHERE n.reviewed_notice_id = ? AND d.status = 'ACTIVE'
+            GROUP BY c.branch
+            """, id);
+        assertEquals(3, audiences.size());
+        assertTrue(audiences.stream().allMatch(row -> ((Number) row.get("total")).intValue() == 4));
+    }
+
+    @Test
+    void projectsMultiDayRangesAndDetectsChangedStartDate() throws Exception {
+        UUID id = UUID.randomUUID();
+        var range = new HashMap<>(Map.of("kind", "date", "subject", "Exhibit",
+            "date", "2027-02-19", "branch", "CSIT", "semester", "5",
+            "startTime", "18:00", "endTime", "10:00"));
+        range.put("startDate", "2027-02-17");
+        save(id, List.of(range));
+        assertEquals("2027-02-17", jdbc.queryForObject("""
+            SELECT d.start_date::text FROM deadlines d JOIN notices n ON n.id = d.notice_id
+            WHERE n.reviewed_notice_id = ? AND d.status = 'ACTIVE'
+            """, String.class, id));
+        range.put("startDate", "2027-02-18");
+        save(id, List.of(range));
+        assertEquals(1, count(id, "ACTIVE"));
+        assertEquals(1, count(id, "SUPERSEDED"));
+    }
+
 }

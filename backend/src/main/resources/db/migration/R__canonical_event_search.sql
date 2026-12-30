@@ -22,7 +22,7 @@ SELECT DISTINCT ON (d.notice_id, d.event_key)
     d.exam_type, d.deadline_date,
     d.reporting_time, d.start_time, d.end_time,
     d.venue, d.source_page, n.source_reference,
-    a.audiences
+    a.audiences, d.start_date
 FROM deadlines d
 JOIN notices n ON n.id = d.notice_id
 JOIN audiences a ON a.notice_id = d.notice_id

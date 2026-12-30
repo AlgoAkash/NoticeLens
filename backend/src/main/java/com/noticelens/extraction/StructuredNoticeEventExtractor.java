@@ -33,6 +33,9 @@ public class StructuredNoticeEventExtractor {
   private static final Pattern ACTION = Pattern.compile("(?i)\\b(exam(?:ination)? form|exam(?:ination)? registration|placement(?: interview| drive)?|assignment(?: submission)?|practical(?: exam)?|submission deadline)\\b");
   private static final Pattern PUBLISHED = Pattern.compile("(?i)^\\s*(?:issued|published|publication date|notice date|dated)\\s*[:–-]?");
   private static final Pattern WEEKDAY = Pattern.compile("(?i)^(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday),?\\s+");
+  private static final Pattern SECTION = Pattern.compile("(?i)^(?:B\\.?Tech\\s+)?([A-Z][A-Z0-9-]*)\\s*(?:[-–|]\\s*)?Sem(?:ester)?\\s*[: -]?\\s*([1-8])\\s*$");
+  private static final Pattern INLINE_PAPER = Pattern.compile("(?i)^(?:Paper code|Subject code|Course code)\\s*:\\s*(" + CODE + ")\\s*\\|\\s*(.+)$");
+  private static final Pattern CLOCK = Pattern.compile("(?i)\\b([01]?\\d|2[0-3]):([0-5]\\d)(?:\\s*(AM|PM)\\b)?");
   private final NoticeDateDetector dates = new NoticeDateDetector();
 
   public record Result(String series, List<Map<String, String>> events, List<String> issues) {}
@@ -47,6 +50,8 @@ public class StructuredNoticeEventExtractor {
     var events = new ArrayList<Map<String, String>>();
     var issues = new ArrayList<String>();
     for (var page : document.pages()) {
+      if (labelledTimetable(page, series, dayFirst, period, events, issues)) continue;
+      if (separateLabelledTimetable(page, series, dayFirst, period, events, issues)) continue;
       String branch = "", semester = "", labelSubject = "", labelCode = "";
       String subjectEvidence = "", codeEvidence = "";
       Subject pending = null;
@@ -165,6 +170,118 @@ public class StructuredNoticeEventExtractor {
     }
     if (events.size() > MAX_EVENTS) throw new IllegalArgumentException("Notice exceeds " + MAX_EVENTS + " events.");
     return new Result(series, List.copyOf(events), List.copyOf(issues));
+  }
+
+  private boolean separateLabelledTimetable(PdfTextExtractor.Page page, String series, boolean dayFirst,
+      NoticeDateDetector.Period period, List<Map<String,String>> events, List<String> issues) {
+    if (page.lines().stream().noneMatch(l -> l.matches("(?i)^\\s*exam type\\s*:.*"))
+        || page.lines().stream().noneMatch(l -> SUBJECT_LABEL.matcher(l.strip()).matches())) return false;
+    String branch = "", semester = "", code = "", title = "", type = "Exam", evidence = "";
+    List<NoticeDateDetector.Match> found = List.of();
+    boolean emitted = false;
+    var lines = new ArrayList<>(page.lines());
+    lines.add("");
+    for (String raw : lines) {
+      String line = raw.strip();
+      Matcher section = SECTION.matcher(line), bm = BRANCH.matcher(line), sm = SEM.matcher(line);
+      Matcher subject = SUBJECT_LABEL.matcher(line), paper = CODE_LABEL.matcher(line);
+      boolean boundary = !BLOCK_FIELD.matcher(line).find() || section.matches()
+          || bm.find() || sm.find() || (subject.matches() && !title.isEmpty())
+          || (paper.matches() && !code.isEmpty());
+      if (boundary && (!code.isEmpty() || !title.isEmpty())) {
+        add(events, issues, series, new Subject(branch, semester, code, title.isEmpty() ? "Exam" : title, evidence),
+            "exam", type, "Exam", page.number(), evidence, found);
+        applyClock(events.getLast(), evidence);
+        code = ""; title = ""; type = "Exam"; evidence = ""; found = List.of(); emitted = true;
+      }
+      if (section.matches()) { branch = section.group(1); semester = section.group(2); }
+      else if (bm.find(0)) { branch = bm.group(1); }
+      else if (sm.find(0)) { semester = sm.group(1); }
+      else if (BLOCK_FIELD.matcher(line).find()) {
+        if (subject.matches()) title = subject.group(1).strip();
+        if (paper.matches()) code = paper.group(1);
+        if (!code.isEmpty() || !title.isEmpty()) {
+          evidence += (evidence.isEmpty() ? "" : "\n") + line;
+          if (DATE_LABEL.matcher(line).find()) found = dates.matches(line, dayFirst, period);
+          Matcher tm = Pattern.compile("(?i)^exam type\\s*:\\s*([^|]+)").matcher(line);
+          if (tm.find()) type = tm.group(1).strip();
+        }
+      }
+    }
+    return emitted;
+  }
+
+  // A paper owns only the adjacent labelled fields up to the next paper or section.
+  private boolean labelledTimetable(PdfTextExtractor.Page page, String series, boolean dayFirst,
+      NoticeDateDetector.Period period, List<Map<String,String>> events, List<String> issues) {
+    if (page.lines().stream().noneMatch(l -> INLINE_PAPER.matcher(l.strip()).matches())
+        || page.lines().stream().noneMatch(l -> SECTION.matcher(l.strip()).matches())) return false;
+    String branch = "", semester = "", code = "", title = "", type = "Exam", evidence = "";
+    List<NoticeDateDetector.Match> found = List.of();
+    boolean emitted = false;
+    var lines = new ArrayList<>(page.lines());
+    lines.add("");
+    for (String raw : lines) {
+      String line = raw.strip();
+      Matcher section = SECTION.matcher(line), paper = INLINE_PAPER.matcher(line);
+      boolean boundary = section.matches() || paper.matches() || line.isEmpty();
+      if (boundary && !code.isEmpty()) {
+        int before = events.size();
+        add(events, issues, series, new Subject(branch, semester, code, title, evidence),
+            "exam", type, "Exam", page.number(), evidence, found);
+        var event = events.get(before);
+        applyClock(event, evidence);
+        code = ""; title = ""; type = "Exam"; evidence = ""; found = List.of();
+        emitted = true;
+      }
+      if (section.matches()) { branch = section.group(1).toUpperCase(Locale.ROOT); semester = section.group(2); }
+      else if (paper.matches()) {
+        code = paper.group(1); title = paper.group(2).strip(); evidence = line;
+      } else if (!code.isEmpty() && BLOCK_FIELD.matcher(line).find()) {
+        evidence += "\n" + line;
+        if (DATE_LABEL.matcher(line).find()) found = dates.matches(line, dayFirst, period);
+        if (line.matches("(?i).*\\bexam type\\s*:.*")) {
+          Matcher m = Pattern.compile("(?i)\\bexam type\\s*:\\s*([^|]+)").matcher(line);
+          if (m.find()) type = m.group(1).strip();
+        }
+      } else if (!code.isEmpty()) {
+        add(events, issues, series, new Subject(branch, semester, code, title, evidence),
+            "exam", type, "Exam", page.number(), evidence, found);
+        applyClock(events.getLast(), evidence);
+        code = ""; title = ""; type = "Exam"; evidence = ""; found = List.of(); emitted = true;
+      }
+    }
+    return emitted;
+  }
+
+  private static void applyClock(Map<String,String> event, String evidence) {
+    // Read only the date/time field, so reporting times remain separate.
+    for (String line : evidence.split("\\R")) {
+      Matcher field = Pattern.compile("(?i)^(start time|end time|reporting time)\\s*:").matcher(line);
+      if (field.find()) {
+        Matcher clock = CLOCK.matcher(line);
+        if (clock.find()) {
+          int h = Integer.parseInt(clock.group(1));
+          if (clock.group(3) != null) h = h % 12 + (clock.group(3).equalsIgnoreCase("PM") ? 12 : 0);
+          String key = switch (field.group(1).toLowerCase(Locale.ROOT)) {
+            case "start time" -> "startTime";
+            case "end time" -> "endTime";
+            default -> "reportingTime";
+          };
+          event.put(key, String.format(Locale.ROOT, "%02d:%s", h, clock.group(2)));
+        }
+      }
+      if (!DATE_LABEL.matcher(line).find()) continue;
+      var times = new ArrayList<String>();
+      Matcher m = CLOCK.matcher(line);
+      while (m.find()) {
+        int h = Integer.parseInt(m.group(1));
+        if (m.group(3) != null) h = h % 12 + (m.group(3).equalsIgnoreCase("PM") ? 12 : 0);
+        times.add(String.format(Locale.ROOT, "%02d:%s", h, m.group(2)));
+      }
+      if (!times.isEmpty()) event.put("startTime", times.getFirst());
+      if (times.size() == 2) event.put("endTime", times.getLast());
+    }
   }
 
   public Result extractText(String text) {

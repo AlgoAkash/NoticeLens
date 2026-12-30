@@ -17,6 +17,7 @@ export type DashboardNotice = {
   subject?: string
   examType?: string
   category?: string
+  eventClass?: string
   branch?: string
   semester?: string
   startTime?: string
