@@ -3,3 +3,27 @@ dist
 .env*
 *.tsbuildinfo
 .git
+
+# Never include local credentials in container build contexts
+.envrc
+**/.env*
+*.pem
+**/*.pem
+*.key
+**/*.key
+*.p12
+**/*.p12
+*.pfx
+**/*.pfx
+*.jks
+**/*.jks
+.secrets
+**/.secrets
+secrets
+**/secrets
+*service-account*.json
+**/*service-account*.json
+*service_account*.json
+**/*service_account*.json
+credentials*.json
+**/credentials*.json

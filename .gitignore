@@ -23,3 +23,15 @@ Thumbs.db
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Additional credentials and local secret stores
+.envrc
+*.p12
+*.pfx
+*.jks
+*.keystore
+.secrets/
+secrets/
+*service-account*.json
+*service_account*.json
+credentials*.json
