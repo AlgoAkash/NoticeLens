@@ -6,7 +6,7 @@ import type { NoticeEvent } from './ReviewedNotices'
 
 type DetectedDate = { date: string; deadline: boolean }
 type AcademicDetail = { label: string; value: string }
-type PdfDetails = { text?: string; dates?: DetectedDate[]; academicDetails?: AcademicDetail[]; academicEvents?: NoticeEvent[]; series?: string; issues?: string[]; source?: string }
+type PdfDetails = { text?: string; dates?: DetectedDate[]; academicDetails?: AcademicDetail[]; academicEvents?: NoticeEvent[]; series?: string; issues?: string[]; source?: string; sourcePdfId?: string; ocrPages?: number[] }
 type Feedback = PdfDetails & {
   error: boolean
   message: string
@@ -71,6 +71,8 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
     let academicDetails: AcademicDetail[] | undefined
     let academicEvents: NoticeEvent[] | undefined
     let series = ''
+    let sourcePdfId: string | undefined
+    let ocrPages: number[] | undefined
     let issues: string[] = []
     const controller = new AbortController()
     request.current?.abort()
@@ -98,6 +100,8 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
         academicDetails = result.academicDetails ?? []
         academicEvents = result.academicEvents ?? []
         series = result.series ?? ''
+        sourcePdfId = result.sourcePdfId
+        ocrPages = result.ocrPages
         issues = result.issues ?? []
       } catch {
         if (controller.signal.aborted) return
@@ -137,7 +141,7 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
 
     const input = hasFile ? file.name : 'Pasted notice text'
     const date = published ? ' · Published ' + published : ''
-    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails, academicEvents, series, issues, source })
+    setFeedback({ error: false, message: input + ' · Source: ' + source + date, text: extractedText, dates: detectedDates, academicDetails, academicEvents, series, issues, source, sourcePdfId, ocrPages })
   }
 
   return (
@@ -190,7 +194,7 @@ export function NoticeUpload({ revisionId, onSaved }: { revisionId?: string; onS
         )}
       </form>
       {feedback?.text && feedback.dates && feedback.academicDetails && (
-        <NoticeReview series={feedback.series} issues={feedback.issues ?? []} academicEvents={feedback.academicEvents ?? []} noticeId={revisionId} onSaved={onSaved} onSavingChange={setSaving} onReset={resetWorkspace} text={feedback.text} source={feedback.source ?? ''} academicDetails={feedback.academicDetails} />
+        <NoticeReview sourcePdfId={feedback.sourcePdfId} ocrPages={feedback.ocrPages} series={feedback.series} issues={feedback.issues ?? []} academicEvents={feedback.academicEvents ?? []} noticeId={revisionId} onSaved={onSaved} onSavingChange={setSaving} onReset={resetWorkspace} text={feedback.text} source={feedback.source ?? ''} academicDetails={feedback.academicDetails} />
       )}
     </section>
   )

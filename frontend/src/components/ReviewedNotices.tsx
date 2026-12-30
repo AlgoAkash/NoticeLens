@@ -29,6 +29,7 @@ function NoticeEventList({ notice }: { notice: ReviewedNotice }) {
         {event.paperCode && <> · {event.paperCode}</>}
         {event.branch && <> · {event.branch}</>}
         {event.semester && <> · Semester {event.semester}</>}
+        {event.eligibility && <> · Eligibility: {event.eligibility}</>}
         {event.category && <> · {event.category}</>}
         {event.examType && <> · {event.examType}</>}
         {event.startTime && <> · {event.startTime}{event.endTime && '–' + event.endTime}</>}

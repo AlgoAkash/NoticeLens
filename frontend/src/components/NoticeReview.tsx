@@ -1,10 +1,13 @@
 import { buttonStyles } from './ui/buttonStyles'
 import { useRef, useState } from 'react'
 import { saveReviewedNotice, type NoticeEvent } from './ReviewedNotices'
+import { SourceViewer } from './SourceViewer'
+import { sourcePdfUrl } from '../utils/sourcePreview'
+import type { DashboardNotice } from '../types/dashboard'
 
 type Detail = { label: string; value: string }
 type Props = { text: string; source: string; academicEvents: NoticeEvent[]; academicDetails: Detail[];
-  series?: string; issues: string[]; noticeId?: string; onSaved?: () => void; onSavingChange?: (saving: boolean) => void; onReset?: () => void }
+  series?: string; sourcePdfId?: string; ocrPages?: number[]; issues: string[]; noticeId?: string; onSaved?: () => void; onSavingChange?: (saving: boolean) => void; onReset?: () => void }
 
 const fields: { key: keyof NoticeEvent; label: string; type?: string }[] = [
   { key: 'subject', label: 'Subject' }, { key: 'paperCode', label: 'Paper code' },
@@ -13,9 +16,10 @@ const fields: { key: keyof NoticeEvent; label: string; type?: string }[] = [
   { key: 'startTime', label: 'Start time', type: 'time' }, { key: 'endTime', label: 'End time', type: 'time' },
   { key: 'reportingTime', label: 'Reporting time', type: 'time' }, { key: 'venue', label: 'Venue' },
   { key: 'category', label: 'Category' },
+  { key: 'eligibility', label: 'Eligibility' },
 ]
 
-export function NoticeReview({ text, source, academicEvents, academicDetails, series = '', issues, noticeId, onSaved, onSavingChange, onReset }: Props) {
+export function NoticeReview({ text, source, sourcePdfId, ocrPages = [], academicEvents, academicDetails, series = '', issues, noticeId, onSaved, onSavingChange, onReset }: Props) {
   const id = useRef(noticeId ?? crypto.randomUUID())
   const [scope, setScope] = useState(series)
   const [details, setDetails] = useState(academicDetails)
@@ -24,6 +28,9 @@ export function NoticeReview({ text, source, academicEvents, academicDetails, se
   const [limit, setLimit] = useState(20)
   const [message, setMessage] = useState('')
   const [saving, setSaving] = useState(false)
+  const [ocrChecked, setOcrChecked] = useState(false)
+  const [preview, setPreview] = useState<DashboardNotice | null>(null)
+  const originalPdf = sourcePdfUrl(sourcePdfId, ocrPages[0]?.toString())
   const update = (index: number, field: keyof NoticeEvent, value: string) => {
     setMessage('')
     setEvents(old => old.map((event, i) => i === index ? { ...event, [field]: value } : event))
@@ -34,7 +41,7 @@ export function NoticeReview({ text, source, academicEvents, academicDetails, se
     setMessage('')
     try {
       const title = details.find(d => d.label.toLowerCase() === 'course')?.value || 'Campus notice'
-      await saveReviewedNotice({ id: id.current, title, source, text, details, events, series: scope,
+      await saveReviewedNotice({ id: id.current, title, source, sourcePdfId, ocrPages, text, details, events, series: scope,
         unresolvedDates: [...unresolved, ...events.filter(e => e.reviewIssue).map(e => e.reviewIssue + ' · ' + (e.subject || 'Event'))] })
       setMessage('Review saved to the notices list.')
       onSaved?.()
@@ -46,7 +53,12 @@ export function NoticeReview({ text, source, academicEvents, academicDetails, se
     <section id={noticeId ? 'revision-review-' + noticeId : 'notice-review'} aria-label="Notice review" className="mt-4 space-y-3 rounded-lg border border-slate-300 p-4 text-sm">
       <h3 className="text-lg font-semibold">Notice review</h3>
       <p>Correct each event and confirm flagged records before they appear on the dashboard.</p>
-      <button type="button" disabled={saving} className={buttonStyles('primary')} onClick={save}>
+      {ocrPages.length > 0 && <div className="rounded-lg bg-amber-100 p-3 text-amber-950">
+        <p>OCR was used on {ocrPages.length} page(s). Check subjects, dates and times against the original PDF.</p>
+        <label><input type="checkbox" checked={ocrChecked} onChange={e => setOcrChecked(e.target.checked)} /> I reviewed the OCR results</label>
+      </div>}
+      {originalPdf && <a href={originalPdf} target="_blank" rel="noreferrer" className="text-indigo-700 underline">Open original PDF</a>}
+      <button type="button" disabled={saving || (ocrPages.length > 0 && !ocrChecked)} className={buttonStyles('primary')} onClick={save}>
         {saving ? 'Saving...' : 'Save reviewed notice'}
       </button>
       {onReset && <button type="button" disabled={saving} className={buttonStyles('secondary', 'ml-2')} onClick={onReset}>
@@ -86,6 +98,11 @@ export function NoticeReview({ text, source, academicEvents, academicDetails, se
           {item.kind === 'exam' && <label><input type="checkbox" checked={item.identityConfirmed === 'true'}
             onChange={e => update(index, 'identityConfirmed', e.target.checked ? 'true' : '')} /> Confirm identity change if replacing an existing exam</label>}
           {item.sourcePage && <p>Source page {item.sourcePage}</p>}
+          {sourcePdfId && <button type="button" className={buttonStyles('text')} onClick={() => setPreview({
+            id: 'review-' + index, title: item.subject || 'Notice source', date: item.date,
+            kind: item.kind === 'exam' ? 'exam' : 'deadline', source, text, sourcePdfId,
+            sourcePage: item.sourcePage, evidence: item.evidence, ocr: ocrPages.includes(Number(item.sourcePage)),
+          })}>Preview source page</button>}
           {item.evidence && <details><summary>Source evidence</summary><pre className="whitespace-pre-wrap">{item.evidence}</pre></details>}
           {item.reviewIssue && <p className="text-amber-800">{item.reviewIssue}{' '}
             <button type="button" className={buttonStyles('text')} disabled={!item.date || !item.subject} onClick={() => update(index, 'reviewIssue', '')}>Confirm correction</button></p>}
@@ -94,10 +111,11 @@ export function NoticeReview({ text, source, academicEvents, academicDetails, se
       ))}
       {limit < events.length && <button type="button" className={buttonStyles('text')} onClick={() => setLimit(n => n + 20)}>Show more dates</button>}
       <button type="button" className={buttonStyles('text')} onClick={() => setEvents(old => [...old, { date: '', kind: 'deadline', reviewIssue: 'Manually added event' }])}>Add event</button>
-      <button type="button" disabled={saving} className={buttonStyles('primary')} onClick={save}>Save reviewed notice</button>
+      <button type="button" disabled={saving || (ocrPages.length > 0 && !ocrChecked)} className={buttonStyles('primary')} onClick={save}>Save reviewed notice</button>
       {onReset && <button type="button" disabled={saving} className={buttonStyles('secondary', 'ml-2')} onClick={onReset}>
         Reset analysis workspace
       </button>}
+      {preview && <SourceViewer key={preview.id} notice={preview} onClose={() => setPreview(null)} />}
     </section>
   )
 }

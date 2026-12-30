@@ -1,6 +1,6 @@
 # NoticeLens
 
-NoticeLens is a planned revision-aware campus deadline dashboard for OpenVerse ’26. The project aims to help students follow campus notices, understand deadline changes, and keep track of the latest information.
+NoticeLens is a revision-aware campus deadline dashboard for OpenVerse ’26. The project aims to help students follow campus notices, understand deadline changes, and keep track of the latest information.
 
 ## Team
 
@@ -10,15 +10,7 @@ NoticeLens is a planned revision-aware campus deadline dashboard for OpenVerse �
 
 ## Project status
 
-The development environment is initialized. All product features below are **planned and unimplemented**.
-
-- A dashboard for campus notices and upcoming deadlines
-- PDF notice ingestion and text extraction
-- Revision tracking and deadline change history
-- Search and filtering for notices
-- Optional email notifications
-
-No business logic, application API endpoints, authentication, notice parsing, or email integration is included in this scaffold.
+NoticeLens includes PDF upload and review, structured exam extraction, revision history, a personalized dashboard, alerts, calendar exports and original PDF previews. Student profiles and completion marks are stored in the current browser. Authentication, shared student accounts and email delivery are not implemented.
 
 ## Technology stack
 
@@ -27,7 +19,7 @@ No business logic, application API endpoints, authentication, notice parsing, or
 | Frontend | React, Vite, TypeScript, Tailwind CSS, React Router, Lucide |
 | Backend | Java 21, Spring Boot, Spring Web, Spring Data JPA, Bean Validation, Maven |
 | Database | PostgreSQL 17, Docker Compose, Flyway |
-| PDF processing | Apache PDFBox |
+| PDF processing | Apache PDFBox, local Tesseract OCR |
 | Version control | Git |
 
 ### Large PDF processing
@@ -41,7 +33,53 @@ Restart Spring Boot after changing them.
 The upload size limit remains 10 MB and the structured event limit remains 2,000.
 Batching bounds page processing, while the final text and event records are
 still collected for review and saving. Oversized documents are rejected without
-partial results. Scanned PDFs require selectable text and are not OCR processed.
+partial results. Image-only pages and pages with sparse text and embedded images
+are processed with Tesseract when OCR is enabled. Review dates and codes against
+the original PDF because OCR can introduce errors.
+
+### OCR setup
+
+Install Tesseract and English language data on the machine running Spring Boot.
+On macOS, use `brew install tesseract`. Check `tesseract --version` and
+`tesseract --list-langs`. The deployment backend image includes Tesseract and English data.
+
+Configure `OCR_ENABLED`, `OCR_EXECUTABLE`, `OCR_LANGUAGE`, `OCR_DPI`,
+`OCR_MAX_PAGES`, `OCR_TIMEOUT_SECONDS` and `OCR_MAX_PIXELS` in the backend
+environment. Defaults are in `.env.example`. Install additional language data
+before selecting another language. OCR runs one page at a time with timeout and
+pixel limits. Complex layouts and low-quality scans may need manual correction.
+
+To run the optional real Tesseract integration test after installing it, run
+`OCR_INTEGRATION_TEST=true ./mvnw test` from `backend` with the database
+environment loaded. The standard test suite also checks the OCR process
+integration using a test executable.
+
+### Original PDFs
+
+Uploaded PDFs are stored in PostgreSQL by SHA-256. The source viewer shows the
+relevant row and can preview the original page. Older saved notices can attach
+an original PDF when its extracted text matches the saved text. OCR uploads
+require explicit review confirmation before saving.
+
+## Local deployment
+
+Create a private `.env` from `.env.example` and replace the placeholder password.
+
+```bash
+docker compose -f compose.deploy.yml up --build -d
+docker compose -f compose.deploy.yml ps
+```
+
+Open http://127.0.0.1:8088 or the configured `APP_PORT`. The deployment uses a
+separate PostgreSQL volume and binds the web port to loopback. Nginx serves the
+built frontend and proxies API requests to Spring Boot.
+
+Use `docker compose -f compose.deploy.yml down` to stop it. The database volume
+is retained. Adding `-v` deletes the data.
+
+This configuration is for local demonstrations. Before exposing it publicly,
+configure authentication and authorization, TLS, rate limiting, backups and PDF
+retention controls. Choose a hosting provider and environment before publishing.
 
 ## Directory structure
 
@@ -146,7 +184,7 @@ cd frontend
 npm run dev
 ```
 
-Open the local URL printed by Vite, usually http://localhost:5173. The page is a minimal startup shell.
+Open the local URL printed by Vite, usually http://localhost:5173.
 
 To verify builds
 
@@ -161,14 +199,11 @@ To stop PostgreSQL, run `docker compose down` from the root. The named volume pe
 
 ## Database configuration
 
-Compose publishes PostgreSQL on the loopback address and the configured `POSTGRES_PORT`. Spring uses `DB_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`. Hibernate schema generation is disabled. Flyway and its PostgreSQL support are installed, with migrations disabled until versioned migrations are introduced. The scaffold creates no application tables.
+Compose publishes PostgreSQL on the loopback address and the configured `POSTGRES_PORT`. Spring uses `DB_HOST`, `POSTGRES_PORT`, `POSTGRES_DB`, `POSTGRES_USER`, and `POSTGRES_PASSWORD`. Hibernate schema generation is disabled. Flyway applies versioned migrations at startup.
 
 ## Roadmap
 
-1. Define notice and revision data models and add versioned migrations.
-2. Design and implement PDF ingestion and extraction.
-3. Add revision detection and deadline history.
-4. Build the dashboard, search, and filtering.
-5. Evaluate notification delivery and add automated tests.
-
-Each step is planned for a separate implementation task.
+1. Add authenticated accounts and shared profiles.
+2. Evaluate OCR accuracy on more scanned timetable layouts.
+3. Add notification delivery and production monitoring.
+4. Configure hosted deployment with backups and access controls.

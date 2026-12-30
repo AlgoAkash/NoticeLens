@@ -3,11 +3,13 @@ import { NoticeUpload } from '../components/NoticeUpload'
 import { AlertsCalendar } from '../components/AlertsCalendar'
 import { PageHeader } from '../components/PageHeader'
 import { StudentDashboard } from '../components/StudentDashboard'
+import { StudentProfilePanel } from '../components/StudentProfilePanel'
 import { ReviewedNotices, type ReviewedNotice } from '../components/ReviewedNotices'
 import type { DashboardNotice } from '../types/dashboard'
 import { localDateString } from '../utils/dashboardDates'
 import { compareNoticeEvents } from '../utils/revisionDates'
 import type { DateRevision } from '../utils/academicCalendar'
+import { filterDashboardForProfile, profileStorageKey, readStudentProfile, type StudentProfile } from '../utils/studentProfile'
 
 function daysFromToday(offset: number) {
   const date = new Date()
@@ -40,6 +42,22 @@ export function NoticesPage() {
   const [saved, setSaved] = useState<ReviewedNotice[]>([])
   const [revisions, setRevisions] = useState<DateRevision[]>([])
   const [revisionError, setRevisionError] = useState(false)
+  const [profile, setProfile] = useState<StudentProfile | null>(readStudentProfile)
+  useEffect(() => {
+    const syncProfile = (event: StorageEvent) => {
+      if (event.key === profileStorageKey || event.key === null) setProfile(readStudentProfile())
+    }
+    window.addEventListener('storage', syncProfile)
+    return () => window.removeEventListener('storage', syncProfile)
+  }, [])
+  function saveProfile(next: StudentProfile | null) {
+    setProfile(next)
+    try {
+      if (next) window.localStorage.setItem(profileStorageKey, JSON.stringify(next))
+      else window.localStorage.removeItem(profileStorageKey)
+      return true
+    } catch { return false }
+  }
   useEffect(() => {
     let active = true
     async function load() {
@@ -78,18 +96,26 @@ export function NoticesPage() {
         id: `${notice.id}:${event.eventKey ?? 'legacy-' + index}`, eventKey: event.eventKey,
         title: event.subject || notice.title,
         date: event.date, kind: event.kind, source: notice.source, text: notice.text,
+        sourcePage: event.sourcePage, evidence: event.evidence, sourcePdfId: event.sourcePdfId || notice.sourcePdfId, noticeId: notice.id,
+        ocr: Boolean(notice.ocrPages?.includes(Number(event.sourcePage))),
         paperCode: event.paperCode, examType: event.examType, branch: event.branch, semester: event.semester,
+        eligibility: event.eligibility,
+        subject: event.kind === 'exam' || event.paperCode || event.action?.includes('|') ? event.subject : undefined,
         startTime: event.startTime, endTime: event.endTime, reportingTime: event.reportingTime, venue: event.venue,
         updated: updatedKeys.has(notice.id + ':' + event.eventKey),
       })
     })
   }
+  const allNotices = [...samples, ...cards]
+  const personalized = filterDashboardForProfile(allNotices, profile)
   return (
     <div className="app-shell min-h-screen">
       <PageHeader />
       <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
-        <StudentDashboard notices={[...samples, ...cards]} />
-        <AlertsCalendar notices={[...samples, ...cards]} revisions={revisions} titles={titles} revisionError={revisionError} />
+        <StudentProfilePanel profile={profile} notices={cards} onSave={saveProfile} />
+        <StudentDashboard notices={personalized} />
+        <AlertsCalendar notices={personalized} profile={profile}
+          revisions={revisions} titles={titles} revisionError={revisionError} />
         <NoticeUpload />
         <ReviewedNotices />
       </main>

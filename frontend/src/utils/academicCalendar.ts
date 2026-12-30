@@ -1,6 +1,7 @@
 import type { DashboardNotice } from '../types/dashboard'
 import { compareNoticeEvents, describeEvent } from './revisionDates'
 import type { NoticeEvent } from '../types/notice'
+import { filterDashboardForProfile, revisionEventMatchesProfile, type StudentProfile } from './studentProfile'
 import { daysUntil, localDateString } from './dashboardDates'
 
 export type DateRevision = {
@@ -21,9 +22,10 @@ export type CampusAlert = {
 
 export function buildCampusAlerts(
   notices: DashboardNotice[], revisions: DateRevision[], titles: Record<string, string>, today = new Date(),
+  profile: StudentProfile | null = null,
 ): CampusAlert[] {
   const alerts: CampusAlert[] = []
-  for (const notice of notices) {
+  for (const notice of filterDashboardForProfile(notices, profile)) {
     const days = daysUntil(notice.date, today)
     if (!Number.isFinite(days) || days < 0 || days > 7) continue
     const window = days === 0 ? 'today' : days <= 3 ? 'urgent' : 'soon'
@@ -41,6 +43,7 @@ export function buildCampusAlerts(
     const changes = compareNoticeEvents(revision.previousEvents, revision.currentEvents)
     for (const change of changes) {
       if (change.status === 'unchanged') continue
+      if (profile && ![change.previous, change.revised].some(event => event && revisionEventMatchesProfile(event, profile))) continue
       const event = change.revised ?? change.previous
       alerts.push({ id: `revision:${revision.noticeId}:${revision.number}:${change.key || 'unknown'}`,
         title: event?.subject || titles[revision.noticeId] || 'Campus notice',

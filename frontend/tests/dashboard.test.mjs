@@ -54,7 +54,7 @@ test('dashboard renders sorted cards and source links', () => {
   ]
   const html = renderToStaticMarkup(createElement(StudentDashboard, { notices }))
   assert.match(html, /Student dashboard/)
-  assert.match(html, /https:\/\/example.edu\/notice/)
+  assert.match(html, /View source/)
   assert.match(html, /#dashboard-source/)
   assert.match(html, /Exam/)
   assert.match(html, /Deadline/)
@@ -84,4 +84,16 @@ test('structured exam summaries expose academic identity and shift', () => {
   for (const value of ['Database Systems', 'BCS501', 'CSIT', 'Sem 5', '2027-03-01', '09:30']) {
     assert.ok(html.includes(value), value)
   }
+})
+
+test('OCR review links the original PDF and requires confirmation before saving', () => {
+  const html = renderToStaticMarkup(createElement(NoticeReview, {
+    text: 'Exam date: 2027-02-08', source: 'Office', sourcePdfId: 'a'.repeat(64), ocrPages: [3],
+    academicEvents: [{ subject: 'Database Management System', date: '2027-02-08', kind: 'exam', sourcePage: '3' }],
+    academicDetails: [], issues: [],
+  }))
+  assert.match(html, /OCR was used on 1 page/)
+  assert.match(html, /#page=3/)
+  assert.match(html, /Preview source page/)
+  assert.match(html, /disabled=""[^>]*>Save reviewed notice/)
 })

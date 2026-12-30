@@ -19,6 +19,9 @@ import tools.jackson.databind.ObjectMapper;
 import com.noticelens.revision.NoticeRevisionStore;
 import com.noticelens.extraction.StructuredNoticeEventExtractor;
 import com.noticelens.config.PdfProcessingProperties;
+import com.noticelens.extraction.PdfTextExtractor;
+import com.noticelens.service.SourcePdfStore;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/reviewed-notices")
@@ -27,17 +30,28 @@ public class ReviewedNoticeController {
   private final ObjectMapper mapper;
   private final NoticeRevisionStore revisions;
   private final PdfProcessingProperties pdfLimits;
+  private final PdfTextExtractor pdfExtractor;
+  private final SourcePdfStore sourcePdfs;
 
-  public ReviewedNoticeController(JdbcTemplate jdbc, ObjectMapper mapper, PdfProcessingProperties pdfLimits) {
+  public ReviewedNoticeController(JdbcTemplate jdbc, ObjectMapper mapper, PdfProcessingProperties pdfLimits,
+      PdfTextExtractor pdfExtractor, SourcePdfStore sourcePdfs) {
     this.jdbc = jdbc;
     this.mapper = mapper;
     this.pdfLimits = pdfLimits;
+    this.pdfExtractor = pdfExtractor;
+    this.sourcePdfs = sourcePdfs;
     this.revisions = new NoticeRevisionStore(jdbc, mapper);
   }
 
   public record Notice(UUID id, String title, String source, String text,
       List<Map<String, String>> details, List<Map<String, String>> events,
-      List<String> unresolvedDates, String series) {}
+      List<String> unresolvedDates, String series, String sourcePdfId, List<Integer> ocrPages) {
+    public Notice(UUID id, String title, String source, String text,
+        List<Map<String, String>> details, List<Map<String, String>> events,
+        List<String> unresolvedDates, String series) {
+      this(id, title, source, text, details, events, unresolvedDates, series, null, List.of());
+    }
+  }
 
   private static class IdentityReviewRequired extends RuntimeException {
     IdentityReviewRequired(String message) { super(message); }
@@ -63,6 +77,30 @@ public class ReviewedNoticeController {
     throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
   }
 
+  private static String normalizedText(String text) {
+    return text == null ? "" : text.replaceAll("\\s+", " ").strip();
+  }
+
+  @Transactional
+  @PostMapping(path = "/{id}/source-pdf", consumes = "multipart/form-data")
+  public Map<String,String> attachSource(@PathVariable UUID id, @RequestParam("pdf") MultipartFile pdf) throws Exception {
+    var rows = jdbc.queryForList("SELECT payload::text FROM reviewed_notice WHERE id = ? FOR UPDATE", String.class, id);
+    if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notice not found.");
+    Notice notice = mapper.readValue(rows.get(0), Notice.class);
+    byte[] bytes = pdf.getBytes();
+    if (bytes.length > 10 * 1024 * 1024 || bytes.length < 5 ||
+        !new String(bytes, 0, 5, java.nio.charset.StandardCharsets.US_ASCII).equals("%PDF-"))
+      invalid("Choose a valid PDF up to 10 MB.");
+    String extracted;
+    try { extracted = pdfExtractor.extract(bytes).text(); }
+    catch (java.io.IOException ex) { invalid("Could not extract this PDF within the configured limits."); return Map.of(); }
+    if (normalizedText(extracted).isEmpty() || !normalizedText(extracted).equals(normalizedText(notice.text())))
+      invalid("This PDF does not match the saved notice text.");
+    String hash = sourcePdfs.save(bytes);
+    jdbc.update("UPDATE reviewed_notice SET payload = jsonb_set(payload, '{sourcePdfId}', to_jsonb(?::text)) WHERE id = ?", hash, id);
+    return Map.of("sourcePdfId", hash);
+  }
+
   private static String get(Map<String,String> e, String field) {
     return e.getOrDefault(field, "").strip();
   }
@@ -76,6 +114,12 @@ public class ReviewedNoticeController {
         || notice.events() == null || notice.unresolvedDates() == null) invalid("Invalid notice.");
     if (notice.events().size() > StructuredNoticeEventExtractor.MAX_EVENTS || notice.details().size() > 20
         || notice.unresolvedDates().size() > 2000) invalid("Notice exceeds the event or field limit.");
+    if (notice.sourcePdfId() != null && (!notice.sourcePdfId().matches("[a-f0-9]{64}") ||
+        jdbc.queryForObject("SELECT count(*) FROM notice_source_pdf WHERE sha256 = ?", Integer.class, notice.sourcePdfId()) == 0))
+      invalid("Source PDF is unavailable. Upload it again.");
+    var ocrPages = notice.ocrPages() == null ? List.<Integer>of() : notice.ocrPages();
+    if (ocrPages.size() > pdfLimits.maxPages() || ocrPages.stream().anyMatch(p -> p == null || p < 1 || p > pdfLimits.maxPages()))
+      invalid("Invalid OCR page numbers.");
     String series = notice.series() == null ? "" : notice.series().strip();
     if (series.length() > 160) invalid("Notice series is too long.");
     // Serialize concurrent updates to the same notice before assigning revision numbers.
@@ -96,11 +140,24 @@ public class ReviewedNoticeController {
     for (var input : notice.events()) {
       if (input == null || input.size() > 24) invalid("Invalid event fields.");
       var e = new LinkedHashMap<>(input);
+      e.remove("sourcePdfId");
+      if (notice.sourcePdfId() != null) e.put("sourcePdfId", notice.sourcePdfId());
       for (var field : e.entrySet()) {
         if (field.getKey() == null || field.getValue() == null || field.getKey().length() > 40
             || field.getValue().length() > 4000) invalid("Invalid event field.");
       }
       String kind = get(e, "kind");
+      if (oldNotice != null && !series.isEmpty() && series.equalsIgnoreCase(oldNotice.series())
+          && notice.text().matches("(?is).*\\bonly the .{1,90}(?:cutoff|deadline) is extended from .+")
+          && get(e, "branch").isEmpty()) {
+        var candidates = oldNotice.events().stream().filter(old ->
+            get(old, "action").equalsIgnoreCase(get(e, "action"))).toList();
+        if (candidates.size() == 1) {
+          var old = candidates.get(0);
+          for (String field : List.of("branch", "semester", "eligibility", "action", "subject"))
+            if (old.containsKey(field)) e.put(field, old.get(field));
+        }
+      }
       if (!Set.of("date", "deadline", "exam").contains(kind)) invalid("Invalid event kind.");
       boolean complete = !get(e, "subject").isEmpty() && (!kind.equals("exam") ||
           (!get(e, "paperCode").isEmpty() && !get(e, "branch").isEmpty() &&
@@ -130,6 +187,24 @@ public class ReviewedNoticeController {
       if (!keys.add(key)) invalid("Duplicate event identity: " + key + ". Review the conflicting records.");
       events.add(e);
     }
+    // Only explicitly scoped amendments inherit untouched records. Full revisions
+    // continue to replace the schedule. Keep the original PDF for inherited evidence.
+    if (oldNotice != null && !series.isEmpty() && series.equalsIgnoreCase(oldNotice.series())
+        && notice.text().matches("(?is).*\\bonly the .{1,90}(?:cutoff|deadline) is extended from .+")) {
+      if (events.size() != 1 || !get(events.get(0), "reviewIssue").isEmpty())
+        invalid("Review the partial amendment before saving.");
+      boolean matched = oldNotice.events().stream().anyMatch(e -> get(e, "eventKey").equals(get(events.get(0), "eventKey")));
+      if (!matched) invalid("The amended milestone could not be matched to the original notice.");
+      for (var old : oldNotice.events()) {
+        String key = get(old, "eventKey");
+        if (keys.contains(key)) continue;
+        var inherited = new LinkedHashMap<>(old);
+        if (get(inherited, "sourcePdfId").isEmpty() && oldNotice.sourcePdfId() != null)
+          inherited.put("sourcePdfId", oldNotice.sourcePdfId());
+        events.add(inherited); keys.add(key);
+      }
+      if (events.size() > StructuredNoticeEventExtractor.MAX_EVENTS) invalid("Notice exceeds the event limit.");
+    }
     if (oldNotice != null) {
       var oldKeys = new HashSet<String>();
       for (var old : oldNotice.events()) oldKeys.add(get(old, "eventKey"));
@@ -143,8 +218,18 @@ public class ReviewedNoticeController {
             + " (" + get(event, "paperCode") + "). Review the exam type and explicitly confirm the identity change before saving.");
       }
     }
+    var unresolved = new ArrayList<>(notice.unresolvedDates());
+    if (oldNotice != null && notice.text().matches("(?is).*\\bonly the .{1,90}(?:cutoff|deadline) is extended from .+")) {
+      var applications = events.stream().filter(e -> get(e, "action").toLowerCase(java.util.Locale.ROOT).contains("application")
+          && !get(e, "date").isEmpty()).findFirst();
+      var submission = events.stream().filter(e -> get(e, "action").toLowerCase(java.util.Locale.ROOT).contains("document submission")
+          && !get(e, "date").isEmpty()).findFirst();
+      if (applications.isPresent() && submission.isPresent() &&
+          get(submission.get(), "date").compareTo(get(applications.get(), "date")) < 0)
+        unresolved.add("Document submission precedes the revised application cutoff. Verify the schedule.");
+    }
     Notice normalized = new Notice(notice.id(), notice.title(), notice.source(), notice.text(),
-        notice.details(), events, notice.unresolvedDates(), series);
+        notice.details(), events, unresolved, series, notice.sourcePdfId(), ocrPages);
     String payload = mapper.writeValueAsString(normalized);
     jdbc.update("INSERT INTO reviewed_notice (id, payload) VALUES (?, CAST(? AS jsonb)) ON CONFLICT (id) DO UPDATE SET payload = EXCLUDED.payload", notice.id(), payload);
     revisions.appendIfChanged(notice.id(), payload);
@@ -168,7 +253,7 @@ public class ReviewedNoticeController {
         events.add(e);
         index++;
       }
-      notices.add(new Notice(n.id(), n.title(), n.source(), n.text(), n.details(), events, n.unresolvedDates(), n.series()));
+      notices.add(new Notice(n.id(), n.title(), n.source(), n.text(), n.details(), events, n.unresolvedDates(), n.series(), n.sourcePdfId(), n.ocrPages()));
     }
     return notices;
   }

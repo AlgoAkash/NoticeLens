@@ -1,0 +1,646 @@
+{
+  "description": "Desired behavior, not observed NoticeLens test results. All names/dates fictional. Times in IST. page=null means inherited from original.",
+  "cases": [
+    {
+      "file": "01_placement_original.pdf",
+      "ref": "TPC/2027/014",
+      "publication": "02 Jan 2027",
+      "pages": 1,
+      "relationship": null,
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Registration",
+          "date": "2027-01-09",
+          "time_ist": "17:00",
+          "audience": "CSE and CSIT, semester 7",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Assessment",
+          "date": "2027-01-12",
+          "time_ist": "10:00-11:00",
+          "audience": "CSE and CSIT, semester 7",
+          "source_page": 1,
+          "status": "active",
+          "venue": "Lab C-204"
+        },
+        {
+          "event": "Interviews",
+          "date": "2027-01-15",
+          "time_ist": "09:30-12:30",
+          "audience": "CSE and CSIT, semester 7",
+          "source_page": 1,
+          "status": "active",
+          "venue": "Placement Hall"
+        }
+      ],
+      "checks": [
+        "Extract three actionable events, not the issue date or historical orientation.",
+        "Do not show this drive to CSIT semester 5."
+      ],
+      "sha256": "acf339728ca469f69ac6d4376ed0a2528d7c50cade069c4ce59fa67496f096b9"
+    },
+    {
+      "file": "02_placement_revised.pdf",
+      "ref": "TPC/2027/014-R1",
+      "publication": "06 Jan 2027",
+      "pages": 1,
+      "relationship": "Full revision of 01",
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Registration",
+          "date": "2027-01-10",
+          "time_ist": "17:00",
+          "audience": "CSE and CSIT, semester 7; ECE, semester 7",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Assessment",
+          "date": "2027-01-12",
+          "time_ist": "14:00-15:00",
+          "audience": "CSE and CSIT, semester 7; ECE, semester 7",
+          "source_page": 1,
+          "status": "active",
+          "venue": "Lab C-206"
+        },
+        {
+          "event": "Interviews",
+          "date": "2027-01-15",
+          "time_ist": "09:30-12:30",
+          "audience": "CSE and CSIT, semester 7; ECE, semester 7",
+          "source_page": 1,
+          "status": "active",
+          "venue": "Placement Hall"
+        },
+        {
+          "event": "Document verification",
+          "date": "2027-01-14",
+          "time_ist": "11:00-12:00",
+          "audience": "CSE and CSIT, semester 7; ECE, semester 7",
+          "source_page": 1,
+          "status": "active",
+          "venue": "TPC desk"
+        }
+      ],
+      "checks": [
+        "Registration date changed; assessment time and venue changed; interviews unchanged in date/time; verification added.",
+        "Eligibility expands to ECE semester 7; preserve history."
+      ],
+      "sha256": "775158ca026c2eebd9f075f910269dcc3b61b0b928fda9910edee981e9c48c45"
+    },
+    {
+      "file": "03_scholarship_original.pdf",
+      "ref": "SWO/2027/005",
+      "publication": "03 Jan 2027",
+      "pages": 1,
+      "relationship": null,
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Applications close",
+          "date": "2027-01-20",
+          "time_ist": "23:59",
+          "audience": "All branches, semesters 3 and 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Document submission",
+          "date": "2027-01-23",
+          "time_ist": "10:00-16:00",
+          "audience": "All branches, semesters 3 and 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Provisional list",
+          "date": "2027-01-30",
+          "time_ist": null,
+          "audience": "All branches, semesters 3 and 5",
+          "source_page": 1,
+          "status": "active"
+        }
+      ],
+      "checks": [
+        "Identify three different milestones; date-only provisional list is not a timed deadline."
+      ],
+      "sha256": "63c88e1b238251cc1ed44b6d5e065b27450d354ddde532b25eb6420d876aba9b"
+    },
+    {
+      "file": "04_scholarship_addendum.pdf",
+      "ref": "SWO/2027/005-A",
+      "publication": "16 Jan 2027",
+      "pages": 1,
+      "relationship": "Partial amendment of 03; read together",
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Applications close",
+          "date": "2027-01-27",
+          "time_ist": "23:59",
+          "audience": "All branches, semesters 3 and 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Document submission",
+          "date": "2027-01-23",
+          "time_ist": "10:00-16:00",
+          "audience": "All branches, semesters 3 and 5",
+          "source_page": null,
+          "status": "inherited"
+        },
+        {
+          "event": "Provisional list",
+          "date": "2027-01-30",
+          "time_ist": null,
+          "audience": "All branches, semesters 3 and 5",
+          "source_page": null,
+          "status": "inherited"
+        }
+      ],
+      "checks": [
+        "Detect a partial revision: application cutoff changes to Jan 27.",
+        "Retain Jan 23 submission and Jan 30 provisional list; old cutoff is evidence, not an active event.",
+        "Warn if document submission precedes revised application cutoff; humans should verify."
+      ],
+      "sha256": "4a8a5b43eab328537574daa9792d1ebf68e78bf650cae55ecd91a2127edae6e9"
+    },
+    {
+      "file": "05_fee_original.pdf",
+      "ref": "ACC/2027/031",
+      "publication": "04 Jan 2027",
+      "pages": 1,
+      "relationship": null,
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Normal fee",
+          "date": "2027-02-02",
+          "time_ist": "23:59",
+          "audience": "All branches; semesters 2, 4, 6, 8",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Late fee",
+          "date": "2027-02-05",
+          "time_ist": "23:59",
+          "audience": "All branches; semesters 2, 4, 6, 8",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Course registration",
+          "date": "2027-02-07",
+          "time_ist": "18:00",
+          "audience": "All branches; semesters 2, 4, 6, 8",
+          "source_page": 1,
+          "status": "active"
+        }
+      ],
+      "checks": [
+        "Three milestones; rupee amounts and year are not dates."
+      ],
+      "sha256": "393f5c18ba3422f414abb723b1f1499e26d0784154abf671fdfa54d77e4d93bd"
+    },
+    {
+      "file": "06_fee_revised.pdf",
+      "ref": "ACC/2027/031-R1",
+      "publication": "29 Jan 2027",
+      "pages": 1,
+      "relationship": "Full revision of 05",
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Normal fee",
+          "date": "2027-02-05",
+          "time_ist": "23:59",
+          "audience": "All branches; semesters 2, 4, 6, 8",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Late fee",
+          "date": null,
+          "time_ist": null,
+          "audience": "All branches; semesters 2, 4, 6, 8",
+          "source_page": 1,
+          "status": "cancelled"
+        },
+        {
+          "event": "Course registration",
+          "date": "2027-02-07",
+          "time_ist": "18:00",
+          "audience": "All branches; semesters 2, 4, 6, 8",
+          "source_page": 1,
+          "status": "active"
+        }
+      ],
+      "checks": [
+        "One date change, one cancelled event, one unchanged event.",
+        "Cancelled late fee must not trigger reminders; old Feb 2 date is historical."
+      ],
+      "sha256": "1f8a39e4d9ef4aa40017d7ca1399908e5f054de7357c49542c02de7e86a035e7"
+    },
+    {
+      "file": "07_department_submission_original.pdf",
+      "ref": "CSE/2027/019",
+      "publication": "07 Jan 2027",
+      "pages": 2,
+      "relationship": null,
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Abstract submission",
+          "date": "2027-01-19",
+          "time_ist": "16:00",
+          "audience": "CSIT, semester 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Prototype review",
+          "date": "2027-01-22",
+          "time_ist": "10:00-11:30",
+          "audience": "CSIT, semester 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Abstract submission",
+          "date": "2027-01-19",
+          "time_ist": "16:00",
+          "audience": "CSE, semester 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Prototype review",
+          "date": "2027-01-22",
+          "time_ist": "10:00-11:30",
+          "audience": "CSE, semester 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Abstract submission",
+          "date": "2027-01-19",
+          "time_ist": "16:00",
+          "audience": "CSIT, semester 3",
+          "source_page": 2,
+          "status": "active"
+        },
+        {
+          "event": "Prototype review",
+          "date": "2027-01-22",
+          "time_ist": "12:00-13:00",
+          "audience": "CSIT, semester 3",
+          "source_page": 2,
+          "status": "active"
+        }
+      ],
+      "checks": [
+        "Six independent events despite repeated dates and titles.",
+        "CSIT semester 5 sees exactly two; source page 1. CSIT semester 3 sees exactly two; source page 2."
+      ],
+      "sha256": "77e07d8fc4c8d0bbab9056c6dbebf7b57908601f23991b25b44b4ee114657666"
+    },
+    {
+      "file": "08_department_submission_revised.pdf",
+      "ref": "CSE/2027/019-R1",
+      "publication": "12 Jan 2027",
+      "pages": 2,
+      "relationship": "Full revision of 07",
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Abstract submission",
+          "date": "2027-01-19",
+          "time_ist": "16:00",
+          "audience": "CSE, semester 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Prototype review",
+          "date": "2027-01-22",
+          "time_ist": "10:00-11:30",
+          "audience": "CSE, semester 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Abstract submission",
+          "date": "2027-01-20",
+          "time_ist": "16:00",
+          "audience": "CSIT, semester 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Prototype review",
+          "date": "2027-01-22",
+          "time_ist": "11:00-12:30",
+          "audience": "CSIT, semester 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Abstract submission",
+          "date": "2027-01-19",
+          "time_ist": "16:00",
+          "audience": "CSIT, semester 3",
+          "source_page": 2,
+          "status": "active"
+        },
+        {
+          "event": "Prototype review",
+          "date": "2027-01-22",
+          "time_ist": "12:00-13:00",
+          "audience": "CSIT, semester 3",
+          "source_page": 2,
+          "status": "active"
+        }
+      ],
+      "checks": [
+        "Exactly two modified events (CSIT sem 5), four unchanged.",
+        "Reordering branch sections must not produce false additions/removals."
+      ],
+      "sha256": "15dc3a439e290ecbdbdda0baab1cfb6d0550caec3376bdf01f79d3d63a00ee94"
+    },
+    {
+      "file": "09_workshop_conflicts.pdf",
+      "ref": "IEC/2027/017",
+      "publication": "10 Jan 2027",
+      "pages": 1,
+      "relationship": null,
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Industry skills workshop",
+          "date": "2027-01-22",
+          "time_ist": "11:30-13:00",
+          "audience": "CSIT, semester 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Mentor session",
+          "date": "2027-01-22",
+          "time_ist": "13:00-14:00",
+          "audience": "CSIT, semester 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Electronics workshop",
+          "date": "2027-01-22",
+          "time_ist": "11:30-13:00",
+          "audience": "ECE, semester 3",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Career talk",
+          "date": "2027-01-23",
+          "time_ist": "10:00-11:00",
+          "audience": "CSIT, semester 5",
+          "source_page": 1,
+          "status": "active"
+        }
+      ],
+      "checks": [
+        "After 08 is active, CSIT sem 5 prototype review 11:00-12:30 conflicts with industry workshop 11:30-13:00 (60 minutes).",
+        "13:00 mentor session exactly touches workshop end: no overlap.",
+        "ECE session must not be a personal conflict for CSIT profile."
+      ],
+      "sha256": "f0af3e4b59368e1a09ef6af68132d5a8e19ef11c7289c888291b2cc5ec3d1c00"
+    },
+    {
+      "file": "10_hostel_scanned.pdf",
+      "ref": "HST/2027/008",
+      "publication": "11 Jan 2027",
+      "pages": 1,
+      "relationship": null,
+      "scan_pages": [
+        1
+      ],
+      "events": [
+        {
+          "event": "Renewal form",
+          "date": "2027-02-03",
+          "time_ist": "18:00",
+          "audience": "Existing hostel residents",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Room allotment",
+          "date": "2027-02-06",
+          "time_ist": null,
+          "audience": "Existing hostel residents",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Key collection",
+          "date": "2027-02-08",
+          "time_ist": "09:00-12:00",
+          "audience": "Existing hostel residents",
+          "source_page": 1,
+          "status": "active"
+        }
+      ],
+      "checks": [
+        "Image-only PDF: OCR should recover three milestones; if unavailable, clearly report scan and do not fabricate results.",
+        "Hostel-resident condition must remain visible; do not imply every student is eligible."
+      ],
+      "sha256": "a8ef2a8d02ba2f0983c02f7ffc0bb3170d6b63c91f0e07b8baad0ae4a87cadfd"
+    },
+    {
+      "file": "11_hybrid_library_notice.pdf",
+      "ref": "LIB/2027/012",
+      "publication": "12 Jan 2027",
+      "pages": 2,
+      "relationship": null,
+      "scan_pages": [
+        2
+      ],
+      "events": [
+        {
+          "event": "Book return",
+          "date": "2027-02-09",
+          "time_ist": "16:00",
+          "audience": "All branches, semester 8",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "No-dues collection",
+          "date": "2027-02-12",
+          "time_ist": "10:00-15:00",
+          "audience": "All branches, semester 8",
+          "source_page": 2,
+          "status": "active"
+        },
+        {
+          "event": "Dispute resolution",
+          "date": "2027-02-13",
+          "time_ist": "11:00-14:00",
+          "audience": "All branches, semester 8",
+          "source_page": 2,
+          "status": "active"
+        }
+      ],
+      "checks": [
+        "Page 1 is selectable text; page 2 needs OCR.",
+        "Target three events across both pages. Without OCR, explicitly indicate incomplete extraction for page 2."
+      ],
+      "sha256": "3de29cca1e1fc05cc9cf3f9231d074619d6630295a9ca697ec1138ec2786f1cd"
+    },
+    {
+      "file": "12_conflicting_notice.pdf",
+      "ref": "OSA/2027/020",
+      "publication": "13 Jan 2027",
+      "pages": 1,
+      "relationship": null,
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Registration",
+          "date": null,
+          "time_ist": "18:00",
+          "audience": "All students",
+          "source_page": 1,
+          "status": "needs_review",
+          "candidate_dates": [
+            "2027-01-24",
+            "2027-01-26"
+          ]
+        },
+        {
+          "event": "Orientation",
+          "date": "2027-01-28",
+          "time_ist": "10:00",
+          "audience": "All students",
+          "source_page": 1,
+          "status": "active"
+        }
+      ],
+      "checks": [
+        "Do not pick a registration deadline silently. Flag conflicting Jan 24/26 as one unresolved event; orientation remains valid."
+      ],
+      "sha256": "c8d6bcfef1704202fec01fd83698c751c0ebeabc4d26898a50c857b1c9ee5b5d"
+    },
+    {
+      "file": "13_relative_and_missing_dates.pdf",
+      "ref": "IRO/2027/003",
+      "publication": "14 Jan 2027",
+      "pages": 1,
+      "relationship": null,
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Information session",
+          "date": "2027-01-18",
+          "time_ist": "15:00-16:00",
+          "audience": "All branches, semesters 5 and 7",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Expression of interest",
+          "date": null,
+          "time_ist": null,
+          "audience": "All branches, semesters 5 and 7",
+          "source_page": 1,
+          "status": "needs_review",
+          "relative": "two working days after the information session"
+        },
+        {
+          "event": "Interviews",
+          "date": null,
+          "time_ist": null,
+          "audience": "All branches, semesters 5 and 7",
+          "source_page": 1,
+          "status": "TBD"
+        }
+      ],
+      "checks": [
+        "One explicit scheduled event; relative cutoff needs review (do not invent working-day calendar).",
+        "Interviews TBD should not become a dated alert."
+      ],
+      "sha256": "6b9e7658cd96aecc106e532aca9a40637d51f3fec0b97568f2b4f9fd27684887"
+    },
+    {
+      "file": "14_policy_no_deadlines.pdf",
+      "ref": "REG/2027/002",
+      "publication": "15 Jan 2027",
+      "pages": 1,
+      "relationship": null,
+      "scan_pages": [],
+      "events": [],
+      "checks": [
+        "Zero actionable dated events. Publication/background dates, fees and phone extensions must not become calendar entries."
+      ],
+      "sha256": "c7dfa2160e305e1ed6bcca4294ba225808807b82aee7f68f81d052c103b33b6a"
+    },
+    {
+      "file": "15_undated_multiformat.pdf",
+      "ref": "SPC/2027/006",
+      "publication": null,
+      "pages": 1,
+      "relationship": null,
+      "scan_pages": [],
+      "events": [
+        {
+          "event": "Basketball trials",
+          "date": "2027-02-15",
+          "time_ist": "09:00-10:30",
+          "audience": "All branches, semesters 3 and 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Badminton trials",
+          "date": "2027-02-16",
+          "time_ist": "14:00-15:30",
+          "audience": "All branches, semesters 3 and 5",
+          "source_page": 1,
+          "status": "active"
+        },
+        {
+          "event": "Table tennis trials",
+          "date": "2027-02-17",
+          "time_ist": "11:00-12:00",
+          "audience": "All branches, semesters 3 and 5",
+          "source_page": 1,
+          "status": "active"
+        }
+      ],
+      "checks": [
+        "Three formats should normalize consistently. Missing publication date must remain null, not today or an event date."
+      ],
+      "sha256": "2d99825155f98298bba9be6326ff0e35902a2474fd54f7029e55ce494e78a6b9"
+    },
+    {
+      "file": "16_duplicate_placement_renamed.pdf",
+      "ref": "TPC/2027/014",
+      "publication": "02 Jan 2027",
+      "pages": 1,
+      "relationship": "Exact byte-for-byte copy of 01, different filename",
+      "scan_pages": [],
+      "events": [],
+      "checks": [
+        "Upload after 01. Reject or reuse existing notice without creating duplicate events.",
+        "Do not mistake filename changes for revisions."
+      ],
+      "sha256": "acf339728ca469f69ac6d4376ed0a2528d7c50cade069c4ce59fa67496f096b9"
+    }
+  ]
+}

@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 import static org.junit.jupiter.api.Assertions.*;
+import org.springframework.mock.web.MockMultipartFile;
+import com.noticelens.service.SourcePdfStore;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE)
 @Transactional
@@ -21,6 +23,45 @@ class StructuredNoticePersistenceTest {
   @Autowired ReviewedNoticeController controller;
   @Autowired JdbcTemplate jdbc;
   @Autowired ObjectMapper mapper;
+  @Autowired SourcePdfStore sourcePdfs;
+
+  @Test void partialScholarshipAmendmentPreservesOtherMilestones() throws Exception {
+    var folder = java.nio.file.Path.of("../docs/NoticeLens_Mixed_Campus_Test_Pack/notices");
+    org.junit.jupiter.api.Assumptions.assumeTrue(java.nio.file.Files.isDirectory(folder));
+    UUID id = UUID.randomUUID();
+    for (String file : List.of("03_scholarship_original.pdf", "04_scholarship_addendum.pdf")) {
+      var doc = new PdfTextExtractor().extract(java.nio.file.Files.readAllBytes(folder.resolve(file)));
+      var extracted = new StructuredNoticeEventExtractor().extract(doc);
+      var saved = controller.save(new Notice(id, "Scholarship", "Welfare", doc.text(), List.of(),
+          extracted.events(), List.of(), extracted.series()));
+      if (file.startsWith("04")) {
+        assertEquals(3, saved.events().size());
+        assertTrue(saved.events().stream().anyMatch(e -> "2027-01-27".equals(e.get("date"))));
+        assertTrue(saved.events().stream().anyMatch(e -> "2027-01-23".equals(e.get("date"))));
+        assertTrue(saved.events().stream().anyMatch(e -> "2027-01-30".equals(e.get("date"))));
+        assertTrue(saved.unresolvedDates().stream().anyMatch(s -> s.contains("precedes")));
+      }
+    }
+  }
+
+  @Test void attachesOnlyMatchingOriginalPdf() throws Exception {
+    byte[] bytes;
+    try (var in = getClass().getResourceAsStream("/test-data/05_Mini_Exam_Datesheet_V1_Original.pdf")) {
+      assertNotNull(in);
+      bytes = in.readAllBytes();
+    }
+    String text = new PdfTextExtractor().extract(bytes).text();
+    UUID id = UUID.randomUUID();
+    controller.save(new Notice(id, "PDF source test", "Office", text, List.of(), List.of(), List.of(), ""));
+    var file = new MockMultipartFile("pdf", "original.pdf", "application/pdf", bytes);
+    String hash = controller.attachSource(id, file).get("sourcePdfId");
+    assertArrayEquals(bytes, sourcePdfs.find(hash).get(0));
+    String payload = jdbc.queryForObject("SELECT payload::text FROM reviewed_notice WHERE id = ?", String.class, id);
+    assertEquals(hash, mapper.readValue(payload, Notice.class).sourcePdfId());
+    UUID other = UUID.randomUUID();
+    controller.save(notice(other, "", List.of()));
+    assertThrows(ResponseStatusException.class, () -> controller.attachSource(other, file));
+  }
 
   private StructuredNoticeEventExtractor.Result fixture(String name) throws Exception {
     try (var in = getClass().getResourceAsStream("/test-data/" + name)) {

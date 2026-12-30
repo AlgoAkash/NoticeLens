@@ -24,6 +24,7 @@ export function PageHeader() {
           <a className={buttonStyles('nav')} href="#academic-calendar">Calendar</a>
           <a className={buttonStyles('nav')} href="#saved-notices">Notices</a>
           <a className={buttonStyles('nav')} href="#notice-upload-title">Upload</a>
+          <a className={buttonStyles('nav')} href="#student-profile">Profile</a>
           <AnimatedThemeToggler theme={theme} onThemeChange={changeTheme}
             className={buttonStyles('icon')} />
         </nav>

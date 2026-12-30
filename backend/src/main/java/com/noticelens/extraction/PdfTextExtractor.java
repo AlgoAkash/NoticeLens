@@ -5,26 +5,37 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import com.noticelens.config.PdfProcessingProperties;
+import com.noticelens.config.OcrProperties;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 
 @Component
 public class PdfTextExtractor {
   public record Page(int number, List<String> lines) {}
-  public record Document(String text, List<Page> pages) {}
+  public record Document(String text, List<Page> pages, List<Integer> ocrPages) {
+    public Document(String text, List<Page> pages) { this(text, pages, List.of()); }
+  }
   private record Fragment(float x, float y, String text) {}
   public static class LimitExceeded extends IOException {
     public LimitExceeded(String message) { super(message); }
   }
   private final PdfProcessingProperties limits;
+  private final PdfOcrService ocr;
 
   public PdfTextExtractor() { this(PdfProcessingProperties.defaults()); }
+  public PdfTextExtractor(PdfProcessingProperties limits) {
+    this(limits, new PdfOcrService(OcrProperties.defaults()));
+  }
   @Autowired
-  public PdfTextExtractor(PdfProcessingProperties limits) { this.limits = limits; }
+  public PdfTextExtractor(PdfProcessingProperties limits, PdfOcrService ocr) {
+    this.limits = limits;
+    this.ocr = ocr;
+  }
 
   // PDFBox supplies positioned text runs. Reassemble runs on the same baseline,
   // retaining page boundaries so a continuation cannot cross a page boundary.
@@ -90,9 +101,41 @@ public class PdfTextExtractor {
         characters = stripper.characters;
         first = last + 1;
       }
+      var ocrPages = new ArrayList<Integer>();
+      {
+        int attempts = 0;
+        long textCharacters = pages.stream().mapToLong(p -> String.join("\n", p.lines()).length()).sum();
+        for (int i = 0; i < pages.size(); i++) {
+          boolean sparse = String.join(" ", pages.get(i).lines()).length() < 40;
+          boolean image = false;
+          var resources = document.getPage(i).getResources();
+          if (sparse && resources != null) {
+            for (var name : resources.getXObjectNames()) {
+              if (resources.getXObject(name) instanceof PDImageXObject) { image = true; break; }
+            }
+          }
+          if (!pages.get(i).lines().isEmpty() && !image) continue;
+          if (!ocr.enabled()) {
+            if (image) throw new PdfOcrService.OcrFailure("Page " + (i + 1) + " requires OCR, which is disabled.");
+            continue;
+          }
+          if (++attempts > ocr.maxPages())
+            throw new LimitExceeded("PDF exceeds the " + ocr.maxPages() + " page OCR limit.");
+          String recognized = ocr.recognize(document, i);
+          if (!recognized.isBlank()) {
+            textCharacters += recognized.length() - String.join("\n", pages.get(i).lines()).length();
+            if (textCharacters > limits.maxTextCharacters())
+              throw new LimitExceeded("PDF text exceeds " + limits.maxTextCharacters() + " characters.");
+            pages.set(i, new Page(i + 1, recognized.lines().map(String::strip).filter(s -> !s.isEmpty()).toList()));
+            ocrPages.add(i + 1);
+          }
+        }
+      }
       var text = String.join("\f", pages.stream().map(p -> String.join("\n", p.lines())).toList()).strip();
+      if (text.length() > limits.maxTextCharacters())
+        throw new LimitExceeded("PDF text exceeds " + limits.maxTextCharacters() + " characters.");
       if (text.isEmpty()) throw new IOException("No selectable PDF text.");
-      return new Document(text, List.copyOf(pages));
+      return new Document(text, List.copyOf(pages), List.copyOf(ocrPages));
     }
   }
 

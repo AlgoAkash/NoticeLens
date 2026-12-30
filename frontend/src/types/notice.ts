@@ -17,6 +17,8 @@ export type NoticeEvent = {
   evidence?: string
   reviewIssue?: string
   identityConfirmed?: string
+  eligibility?: string
+  sourcePdfId?: string
 }
 
 export type ReviewedNotice = {
@@ -28,4 +30,6 @@ export type ReviewedNotice = {
   events: NoticeEvent[]
   unresolvedDates: string[]
   series?: string
+  sourcePdfId?: string | null
+  ocrPages?: number[] | null
 }

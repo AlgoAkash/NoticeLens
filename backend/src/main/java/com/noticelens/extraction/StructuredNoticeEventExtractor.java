@@ -27,7 +27,7 @@ public class StructuredNoticeEventExtractor {
   private static final Pattern EXAM_DATE = Pattern.compile("(?i)\\bexam(?:ination)?\\s+date\\b");
   private static final Pattern DATE_LABEL = Pattern.compile("(?i)^(?:(?:exam(?:ination)?\\s+)?date|date of exam(?:ination)?)\\s*[:–-]");
   private static final Pattern BLOCK_FIELD = Pattern.compile("(?i)^(?:subject|paper name|course name|subject code|paper code|course code|branch|semester|exam(?:ination)? date|date|date of exam(?:ination)?|exam type|venue|room|reporting time|start time|end time)\\s*[:–-]");
-  private static final Pattern SCOPE = Pattern.compile("(?i)(?:Notice ID|Synthetic schedule reference|Session)\\s*:\\s*([A-Z0-9][A-Z0-9-]*)");
+  private static final Pattern SCOPE = Pattern.compile("(?im)^\\s*(?:Ref|Notice ID|Synthetic schedule reference|Session)\\s*:\\s*([A-Z][A-Z0-9]*(?:/[A-Z0-9]+)*(?:-[A-Z0-9]+)?)");
   private static final Pattern TIME = Pattern.compile("(?i)\\b(0?[1-9]|1[0-2])[:.](\\d{2})\\s*(AM|PM)\\b");
   private static final Pattern VENUE = Pattern.compile("(?i)\\b(?:venue|room)\\s*:\\s*([^|]+)");
   private static final Pattern ACTION = Pattern.compile("(?i)\\b(exam(?:ination)? form|exam(?:ination)? registration|placement(?: interview| drive)?|assignment(?: submission)?|practical(?: exam)?|submission deadline)\\b");
@@ -141,6 +141,17 @@ public class StructuredNoticeEventExtractor {
       }
       if (pending != null) add(events, issues, series, pending, "exam", "Theory", "Exam", page.number(), pending.evidence(), List.of());
     }
+    var general = new GeneralNoticeExtractor().extract(document, series);
+    if (!general.events().isEmpty()) {
+      var undated = events.stream().filter(e -> !"exam".equals(e.get("kind"))
+          && "Missing date".equals(e.get("reviewIssue"))
+          && general.events().stream().noneMatch(g -> g.getOrDefault("subject", "").toLowerCase(Locale.ROOT)
+              .contains(e.getOrDefault("subject", "").toLowerCase(Locale.ROOT)))).toList();
+      events.removeIf(e -> !e.get("kind").equals("exam"));
+      events.addAll(general.events());
+      events.addAll(undated);
+      issues.addAll(general.issues());
+    }
     var counts = new java.util.HashMap<String, Integer>();
     for (var event : events) counts.merge(event.get("eventKey"), 1, Integer::sum);
     for (var event : events) {
@@ -166,7 +177,7 @@ public class StructuredNoticeEventExtractor {
     String fallback = "";
     while (m.find()) {
       String prefix = text.substring(m.start(), m.end()).toLowerCase(Locale.ROOT);
-      if (!prefix.startsWith("session")) return m.group(1).toUpperCase(Locale.ROOT);
+      if (!prefix.startsWith("session")) return m.group(1).toUpperCase(Locale.ROOT).replaceFirst("-(?:R\\d+|A)$", "");
       fallback = m.group(1).toUpperCase(Locale.ROOT);
     }
     return fallback;

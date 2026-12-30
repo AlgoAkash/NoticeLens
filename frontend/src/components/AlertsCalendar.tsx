@@ -4,8 +4,13 @@ import type { DashboardNotice } from '../types/dashboard'
 import { formatNoticeDate, localDateString } from '../utils/dashboardDates'
 import { buildCampusAlerts, calendarMonth, downloadCalendar, type DateRevision } from '../utils/academicCalendar'
 import { buttonStyles } from './ui/buttonStyles'
+import { filterDashboardForProfile, type StudentProfile } from '../utils/studentProfile'
 
 const storageKey = 'noticelens.dismissed-alerts.v1'
+const qaDate = import.meta.env.DEV ? import.meta.env.VITE_QA_DATE : undefined
+function currentCalendarDate() {
+  return qaDate && /^\d{4}-\d{2}-\d{2}$/.test(qaDate) ? new Date(qaDate + 'T12:00:00') : new Date()
+}
 
 function readDismissed(): string[] {
   try {
@@ -17,17 +22,18 @@ function readDismissed(): string[] {
   }
 }
 
-export function AlertsCalendar({ notices, revisions, titles, revisionError }: {
+export function AlertsCalendar({ notices, profile = null, revisions, titles, revisionError }: {
   notices: DashboardNotice[]
+  profile?: StudentProfile | null
   revisions: DateRevision[]
   titles: Record<string, string>
   revisionError: boolean
 }) {
-  const [today, setToday] = useState(() => new Date())
+  const [today, setToday] = useState(currentCalendarDate)
   const todayKey = localDateString(today)
   useEffect(() => {
     const refresh = () => setToday(previous => {
-      const now = new Date()
+      const now = currentCalendarDate()
       return localDateString(previous) === localDateString(now) ? previous : now
     })
     const timer = window.setInterval(refresh, 60000)
@@ -40,10 +46,20 @@ export function AlertsCalendar({ notices, revisions, titles, revisionError }: {
   const [selected, setSelected] = useState(todayKey)
   const [month, setMonth] = useState(() => ({ year: today.getFullYear(), month: today.getMonth() }))
   const grid = calendarMonth(month.year, month.month)
-  const alerts = useMemo(() => buildCampusAlerts(notices, revisions, titles, today), [notices, revisions, titles, today])
+  const visibleNotices = useMemo(() => filterDashboardForProfile(notices, profile), [notices, profile])
+  useEffect(() => {
+    if (!profile) return
+    const next = visibleNotices.filter(n => n.date >= todayKey).sort((a, b) => a.date.localeCompare(b.date))[0]
+    if (!next) return
+    const [year, month] = next.date.split('-').map(Number)
+    setSelected(next.date)
+    setMonth({ year, month: month - 1 })
+  }, [visibleNotices, profile, todayKey])
+  const alerts = useMemo(() => buildCampusAlerts(visibleNotices, revisions, titles, today, profile),
+    [visibleNotices, revisions, titles, today, profile])
   const visibleAlerts = alerts.filter(alert => dismissed.includes(alert.id) === showDismissed)
   const monthPrefix = `${grid.year}-${String(grid.month + 1).padStart(2, '0')}`
-  const monthNotices = notices.filter(notice => notice.date.startsWith(monthPrefix))
+  const monthNotices = visibleNotices.filter(notice => notice.date.startsWith(monthPrefix))
   const selectedNotices = monthNotices.filter(notice => notice.date === selected)
   const exportable = monthNotices.filter(notice => !notice.sample)
   const monthLabel = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' })
@@ -61,9 +77,17 @@ export function AlertsCalendar({ notices, revisions, titles, revisionError }: {
   }
 
   function goToday() {
-    const now = new Date()
+    const now = currentCalendarDate()
     setMonth({ year: now.getFullYear(), month: now.getMonth() })
     setSelected(localDateString(now))
+  }
+
+  function goNextEvent() {
+    const next = visibleNotices.filter(n => n.date > selected).sort((a, b) => a.date.localeCompare(b.date))[0]
+    if (!next) return
+    const [year, month] = next.date.split('-').map(Number)
+    setMonth({ year, month: month - 1 })
+    setSelected(next.date)
   }
 
   return (
@@ -74,6 +98,7 @@ export function AlertsCalendar({ notices, revisions, titles, revisionError }: {
           <h2 id="alerts-title" className="text-xl font-semibold">Campus alerts</h2>
         </div>
         <p className="text-sm text-slate-600">In-app reminders for the next seven days and changes to reviewed dates.</p>
+        {qaDate && <p role="status" className="rounded bg-amber-100 p-2 text-sm text-amber-950">QA workspace · Simulated alert date {localDateString(today)}</p>}
         {revisionError && <p role="alert" className="text-sm text-amber-800">Revision alerts could not be loaded.</p>}
         <button type="button" className={buttonStyles('text')} onClick={() => setShowDismissed(!showDismissed)}>
           {showDismissed ? 'Show active alerts' : 'Show dismissed alerts'}
@@ -106,7 +131,10 @@ export function AlertsCalendar({ notices, revisions, titles, revisionError }: {
           <h3 className="font-semibold" aria-live="polite">{monthLabel}</h3>
           <button type="button" aria-label="Next month" onClick={() => moveMonth(1)} className={buttonStyles('icon')}><ChevronRight size={18} /></button>
           <button type="button" onClick={goToday} className={buttonStyles('secondary')}>Today</button>
+          <button type="button" onClick={goNextEvent} disabled={!visibleNotices.some(n => n.date > selected)}
+            className={buttonStyles('secondary')}>Next matching date</button>
         </div>
+        {profile && <p className="text-sm text-slate-600">Showing dates for your student profile.</p>}
         <div className="grid grid-cols-7 gap-1" aria-label="Calendar days">
           {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => <span key={day} className="text-center text-xs font-semibold text-slate-500">{day}</span>)}
           {Array.from({ length: grid.offset }, (_, index) => <span key={`blank-${index}`} aria-hidden="true" />)}

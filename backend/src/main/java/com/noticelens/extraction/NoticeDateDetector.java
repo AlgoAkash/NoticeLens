@@ -11,11 +11,12 @@ import java.util.Locale;
 import java.util.regex.Pattern;
 
 public class NoticeDateDetector {
-  static final String MONTH = "(?:January|February|March|April|May|June|July|August|September|October|November|December)";
+  static final String MONTH = "(?:January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";
   static final Pattern DATE = Pattern.compile("\\b(?:\\d{4}-\\d{2}-\\d{2}|"+ MONTH +"\\s+\\d{1,2},?\\s+\\d{4}|\\d{1,2}\\s+"+ MONTH +",?\\s+\\d{4}|\\d{1,2}/\\d{1,2}/\\d{4})\\b", Pattern.CASE_INSENSITIVE);
   private static final Pattern DEADLINE = Pattern.compile("(?i)\\b(deadline|due|closes?|last date|submit by|apply by|no later than)\\b");
   private static final List<DateTimeFormatter> FORMATS = List.of(DateTimeFormatter.ISO_LOCAL_DATE,
-      format("MMMM d[,] uuuu"), format("d MMMM[,] uuuu"), format("d/M/uuuu"));
+      format("MMMM d[,] uuuu"), format("d MMMM[,] uuuu"), format("MMM d[,] uuuu"),
+      format("d MMM[,] uuuu"), format("d/M/uuuu"));
   public record DetectedDate(String date, boolean deadline) {}
   public record Match(String raw, String date, String issue, int start, int end) {}
 
