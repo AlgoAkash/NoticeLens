@@ -1,4 +1,4 @@
-CREATE VIEW normalized_active_events AS
+CREATE OR REPLACE VIEW normalized_active_events AS
 WITH audiences AS (
     SELECT d.notice_id, d.event_key,
            jsonb_agg(DISTINCT jsonb_build_object(
